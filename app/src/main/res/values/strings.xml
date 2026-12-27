@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pixel Clock</string>
+    <string name="widget_label">Pixel Clock</string>
+    <string name="widget_description">Horloge numérique minimaliste Material You (Outfit tabulaire)</string>
+    <string name="subtitle_config">Personnalisation du widget horloge</string>
+
+    <string name="section_preview">Aperçu en direct</string>
+    <string name="section_theme">Palette</string>
+    <string name="section_style">Style et disposition</string>
+    <string name="section_glance">Affichage et At a Glance</string>
+    <string name="section_sound">Son et interaction</string>
+
+    <string name="theme_lavender">Lavande</string>
+    <string name="theme_lavender_vivid">Lavande +</string>
+    <string name="theme_blue">Pixel Bleu</string>
+    <string name="theme_green">Sauge</string>
+    <string name="theme_amber">Terracotta</string>
+    <string name="theme_dynamic">Material You</string>
+    <string name="theme_custom">Perso</string>
+    <string name="custom_hex_hint">Couleur hex (ex. #D0BCFF)</string>
+
+    <string name="layout_label">Disposition</string>
+    <string name="layout_horizontal">Horizontale</string>
+    <string name="layout_stacked">Empilée</string>
+
+    <string name="seconds_label">Secondes</string>
+    <string name="seconds_hidden">Masquées</string>
+    <string name="seconds_normal">Normales</string>
+    <string name="seconds_compact">Discrètes</string>
+
+    <string name="opt_pulse">Pulsation des deux-points</string>
+    <string name="opt_pulse_sub">Animation douce façon Pixel Deck</string>
+
+    <string name="opacity_label">Opacité du fond</string>
+    <string name="scale_label">Taille du texte</string>
+
+    <string name="opt_24h">Format 24 heures</string>
+    <string name="opt_24h_sub">Désactiver pour le format 12 heures</string>
+    <string name="opt_date">Afficher la date</string>
+    <string name="opt_date_sub">Date sous l\'heure</string>
+    <string name="opt_weather">Afficher la météo</string>
+    <string name="opt_weather_sub">Icône + température Open-Meteo</string>
+    <string name="opt_bluetooth">Batterie Bluetooth</string>
+    <string name="opt_bluetooth_sub">Casque / écouteurs connectés</string>
+    <string name="opt_alarm">Prochaine alarme</string>
+    <string name="opt_alarm_sub">Heure du prochain réveil</string>
+    <string name="opt_prayer">Prochaine prière</string>
+    <string name="opt_prayer_sub">Horaires UOIF selon ta ville</string>
+
+    <string name="weather_city_hint">Ville (ex. Grenoble, Paris…)</string>
+    <string name="weather_btn_apply">OK</string>
+    <string name="weather_btn_gps">Position</string>
+    <string name="weather_loading">Chargement…</string>
+    <string name="weather_loc_unavailable">Position indisponible, saisis ta ville</string>
+    <string name="bt_perm_denied">Autorisation Bluetooth refusée</string>
+
+    <string name="opt_chime">Carillon à l\'heure pile</string>
+    <string name="opt_chime_sub">Joue Pixel Chime à :00 (hors mode silencieux)</string>
+    <string name="opt_chime_quiet">Silencieux la nuit (22h – 8h)</string>
+    <string name="btn_test_chime">Tester le son</string>
+
+    <string name="tap_clock_label">Clic sur l\'heure (le bas actualise/ouvre la météo)</string>
+    <string name="tap_clock">Ouvrir l\'Horloge</string>
+    <string name="tap_settings">Ouvrir les réglages</string>
+
+    <string name="btn_add_widget">Ajouter à l\'écran d\'accueil</string>
+    <string name="btn_apply_widget">Appliquer au widget</string>
+    <string name="btn_apply_all">Mettre à jour les widgets</string>
+    <string name="toast_saved">Réglages appliqués</string>
+    <string name="toast_pin_unsupported">Ajoute le widget depuis l\'écran d\'accueil (appui long → Widgets → Pixel Clock)</string>
+    <string name="toast_pin_requested">Confirmation demandée sur l\'écran d\'accueil</string>
+    <string name="notif_channel_name">Horloge en direct</string>
+    <string name="notif_channel_desc">Maintient la police Outfit à jour quand l\'écran est allumé</string>
+    <string name="notif_running">Widget horloge actif</string>
+</resources>

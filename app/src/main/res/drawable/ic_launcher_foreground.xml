@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist Material You clock dial in #D0BCFF with dimmed #9D8EC0 accent dots -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z"
+        android:strokeColor="#D0BCFF"
+        android:strokeWidth="5.2" />
+    <!-- Clock hands: 10:10 style balanced geometry -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 L54,39"
+        android:strokeColor="#D0BCFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 L65.5,60.5"
+        android:strokeColor="#9D8EC0"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.2" />
+    <path
+        android:fillColor="#D0BCFF"
+        android:pathData="M54,50.8 A3.2,3.2 0 1,1 53.99,50.8 Z" />
+</vector>

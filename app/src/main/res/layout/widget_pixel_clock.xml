@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget_transparent"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/clock_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_label"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_preview_image" />
+
+    <!-- Split invisible touch targets: top = clock action, bottom = glance/weather refresh -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:id="@+id/hit_clock"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="72" />
+
+        <FrameLayout
+            android:id="@+id/hit_glance"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="28"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+</FrameLayout>
