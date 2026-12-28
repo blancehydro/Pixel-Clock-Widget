@@ -6,6 +6,8 @@
     android:minResizeHeight="90dp"
     android:minResizeWidth="220dp"
     android:minWidth="250dp"
+    android:previewImage="@drawable/preview_prayer"
+    android:previewLayout="@layout/widget_preview_prayer"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="4"

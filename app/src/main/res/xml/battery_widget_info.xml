@@ -6,6 +6,8 @@
     android:minResizeHeight="56dp"
     android:minResizeWidth="140dp"
     android:minWidth="220dp"
+    android:previewImage="@drawable/preview_battery"
+    android:previewLayout="@layout/widget_preview_battery"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="1"
     android:targetCellWidth="4"

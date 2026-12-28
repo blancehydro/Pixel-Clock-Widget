@@ -6,6 +6,8 @@
     android:minResizeHeight="96dp"
     android:minResizeWidth="180dp"
     android:minWidth="250dp"
+    android:previewImage="@drawable/preview_weather"
+    android:previewLayout="@layout/widget_preview_weather"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="4"

@@ -320,7 +320,7 @@ class MainActivity : AppCompatActivity() {
             else -> R.id.tab_clock
         }
         chipGroupPack.check(tabId)
-        packTabScroll.visibility = if (isConfigureMode()) View.GONE else View.VISIBLE
+        packTabScroll.visibility = View.VISIBLE
 
         val themeChipId = when (config.palette) {
             ThemePalette.LAVENDER -> R.id.chip_theme_lavender
@@ -627,7 +627,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnPrimary.setOnClickListener {
-            if (isConfigureMode()) {
+            if (isConfigureMode() && activeTab == TAB_CLOCK) {
                 WidgetPrefs.saveForWidget(this, appWidgetId, config)
                 WidgetPrefs.saveDefaults(this, config)
                 PixelClockWidgetProvider.updateWidget(
@@ -858,9 +858,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateActionButtons() {
-        if (isConfigureMode()) {
+        if (isConfigureMode() && activeTab == TAB_CLOCK) {
             btnPrimary.setText(R.string.btn_apply_widget)
-            btnSecondary.visibility = View.GONE
+            btnSecondary.visibility = View.VISIBLE
             return
         }
 
