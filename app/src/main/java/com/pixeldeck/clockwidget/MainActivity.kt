@@ -47,13 +47,20 @@ import kotlin.math.roundToInt
 class MainActivity : AppCompatActivity() {
 
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var editingCounterWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var activeTab: Int = TAB_CLOCK
     private var config: ClockWidgetConfig = ClockWidgetConfig()
+    private var counterConfig: CounterConfig = CounterConfig()
 
     private val previewHandler = Handler(Looper.getMainLooper())
     private val previewTicker = object : Runnable {
         override fun run() {
             renderPreview()
-            val delay = (1000L - (System.currentTimeMillis() % 1000L)).coerceAtLeast(32L)
+            val delay = if (activeTab == TAB_CLOCK) {
+                (1000L - (System.currentTimeMillis() % 1000L)).coerceAtLeast(32L)
+            } else {
+                5000L
+            }
             previewHandler.postDelayed(this, delay)
         }
     }
@@ -73,14 +80,18 @@ class MainActivity : AppCompatActivity() {
     ) { granted ->
         if (granted) {
             config = config.copy(showBluetooth = true)
+            updateBatteryPermissionUi()
             renderPreview()
         } else {
             switchBluetooth.isChecked = false
             config = config.copy(showBluetooth = false)
+            updateBatteryPermissionUi()
             Toast.makeText(this, R.string.bt_perm_denied, Toast.LENGTH_SHORT).show()
         }
     }
 
+    private lateinit var packTabScroll: View
+    private lateinit var chipGroupPack: ChipGroup
     private lateinit var previewStage: FrameLayout
     private lateinit var previewClockImage: ImageView
     private lateinit var chipGroupTheme: ChipGroup
@@ -88,21 +99,25 @@ class MainActivity : AppCompatActivity() {
     private lateinit var customHexRow: LinearLayout
     private lateinit var customColorSwatch: View
     private lateinit var inputCustomHex: TextInputEditText
+    private lateinit var sliderBgOpacity: Slider
+    private lateinit var textOpacityValue: TextView
+
+    // Section containers
+    private lateinit var sectionClock: LinearLayout
+    private lateinit var sectionLocation: LinearLayout
+    private lateinit var sectionBattery: LinearLayout
+    private lateinit var sectionCounter: LinearLayout
+
+    // Clock controls
     private lateinit var toggleLayoutMode: MaterialButtonToggleGroup
     private lateinit var toggleSecondsStyle: MaterialButtonToggleGroup
     private lateinit var switchPulse: MaterialSwitch
-    private lateinit var sliderBgOpacity: Slider
-    private lateinit var textOpacityValue: TextView
     private lateinit var sliderTextScale: Slider
     private lateinit var textScaleValue: TextView
     private lateinit var switch24h: MaterialSwitch
     private lateinit var switchDate: MaterialSwitch
     private lateinit var switchWeather: MaterialSwitch
     private lateinit var textWeatherStatus: TextView
-    private lateinit var weatherCityRow: LinearLayout
-    private lateinit var inputWeatherCity: TextInputEditText
-    private lateinit var btnWeatherApply: MaterialButton
-    private lateinit var btnWeatherGps: MaterialButton
     private lateinit var switchBluetooth: MaterialSwitch
     private lateinit var switchAlarm: MaterialSwitch
     private lateinit var switchPrayer: MaterialSwitch
@@ -111,6 +126,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var checkChimeQuiet: MaterialCheckBox
     private lateinit var btnTestChime: MaterialButton
     private lateinit var toggleTapAction: MaterialButtonToggleGroup
+
+    // Location controls
+    private lateinit var textLocationSummary: TextView
+    private lateinit var inputWeatherCity: TextInputEditText
+    private lateinit var btnWeatherApply: MaterialButton
+    private lateinit var btnWeatherGps: MaterialButton
+
+    // Battery controls
+    private lateinit var textBtPermStatus: TextView
+    private lateinit var btnGrantBt: MaterialButton
+
+    // Counter controls
+    private lateinit var inputCounterTitle: TextInputEditText
+    private lateinit var inputCounterTarget: TextInputEditText
+    private lateinit var inputCounterStep: TextInputEditText
+    private lateinit var btnCounterMinus: MaterialButton
+    private lateinit var btnCounterPlus: MaterialButton
+    private lateinit var btnCounterReset: MaterialButton
+
+    // Action buttons
     private lateinit var btnPrimary: MaterialButton
     private lateinit var btnSecondary: MaterialButton
 
@@ -129,12 +164,44 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        appWidgetId = intent?.extras?.getInt(
+        handleIncomingIntent(intent)
+        bindViews()
+        applyConfigToControls()
+        setupListeners()
+        updateTabVisibility()
+        updateWeatherStatusUi()
+        updatePrayerStatusUi()
+        updateBatteryPermissionUi()
+        updatePreviewStageHeight()
+        renderPreview()
+        updateActionButtons()
+
+        WeatherRepository.refreshIfStale(this) {
+            updateWeatherStatusUi()
+            renderPreview()
+        }
+        PrayerRepository.refreshIfStale(this) {
+            updatePrayerStatusUi()
+            renderPreview()
+        }
+        ClockTickerService.ensureRunning(this)
+    }
+
+    private fun handleIncomingIntent(incoming: Intent?) {
+        appWidgetId = incoming?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
+        editingCounterWidgetId = incoming?.getIntExtra(
+            EXTRA_COUNTER_WIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
+        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+        activeTab = incoming?.getIntExtra(EXTRA_INITIAL_TAB, TAB_CLOCK) ?: TAB_CLOCK
+
         if (isConfigureMode()) {
+            activeTab = TAB_CLOCK
             setResult(
                 Activity.RESULT_CANCELED,
                 Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -144,56 +211,31 @@ class MainActivity : AppCompatActivity() {
             config = WidgetPrefs.loadDefaults(this)
         }
 
-        bindViews()
-        applyConfigToControls()
-        setupListeners()
-        updateWeatherStatusUi()
-        updatePrayerStatusUi()
-        updatePreviewStageHeight()
-        renderPreview()
-        updateActionButtons()
-
-        if (config.showWeather) {
-            WeatherRepository.refreshIfStale(this) {
-                updateWeatherStatusUi()
-                renderPreview()
-            }
+        counterConfig = if (editingCounterWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            CounterPrefs.loadForWidget(this, editingCounterWidgetId)
+        } else {
+            CounterPrefs.loadDefaults(this)
         }
-        if (config.showPrayer) {
-            PrayerRepository.refreshIfStale(this) {
-                updatePrayerStatusUi()
-                renderPreview()
-            }
-        }
-        ClockTickerService.ensureRunning(this)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val newId = intent.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        if (newId != appWidgetId) {
-            appWidgetId = newId
-            config = if (isConfigureMode()) {
-                WidgetPrefs.loadForWidget(this, appWidgetId)
-            } else {
-                WidgetPrefs.loadDefaults(this)
-            }
-            applyConfigToControls()
-            updateWeatherStatusUi()
-            updatePrayerStatusUi()
-            updatePreviewStageHeight()
-            renderPreview()
-            updateActionButtons()
-        }
+        handleIncomingIntent(intent)
+        applyConfigToControls()
+        updateTabVisibility()
+        updateWeatherStatusUi()
+        updatePrayerStatusUi()
+        updateBatteryPermissionUi()
+        updatePreviewStageHeight()
+        renderPreview()
+        updateActionButtons()
     }
 
     override fun onResume() {
         super.onResume()
         updateActionButtons()
+        updateBatteryPermissionUi()
         previewHandler.removeCallbacks(previewTicker)
         previewHandler.post(previewTicker)
         ClockTickerService.ensureRunning(this)
@@ -208,6 +250,8 @@ class MainActivity : AppCompatActivity() {
         appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID
 
     private fun bindViews() {
+        packTabScroll = findViewById(R.id.pack_tab_scroll)
+        chipGroupPack = findViewById(R.id.chip_group_pack)
         previewStage = findViewById(R.id.preview_stage)
         previewClockImage = findViewById(R.id.preview_clock_image)
         chipGroupTheme = findViewById(R.id.chip_group_theme)
@@ -215,21 +259,23 @@ class MainActivity : AppCompatActivity() {
         customHexRow = findViewById(R.id.custom_hex_row)
         customColorSwatch = findViewById(R.id.custom_color_swatch)
         inputCustomHex = findViewById(R.id.input_custom_hex)
+        sliderBgOpacity = findViewById(R.id.slider_bg_opacity)
+        textOpacityValue = findViewById(R.id.text_opacity_value)
+
+        sectionClock = findViewById(R.id.section_clock_container)
+        sectionLocation = findViewById(R.id.section_location_container)
+        sectionBattery = findViewById(R.id.section_battery_container)
+        sectionCounter = findViewById(R.id.section_counter_container)
+
         toggleLayoutMode = findViewById(R.id.toggle_layout_mode)
         toggleSecondsStyle = findViewById(R.id.toggle_seconds_style)
         switchPulse = findViewById(R.id.switch_pulse)
-        sliderBgOpacity = findViewById(R.id.slider_bg_opacity)
-        textOpacityValue = findViewById(R.id.text_opacity_value)
         sliderTextScale = findViewById(R.id.slider_text_scale)
         textScaleValue = findViewById(R.id.text_scale_value)
         switch24h = findViewById(R.id.switch_24h)
         switchDate = findViewById(R.id.switch_date)
         switchWeather = findViewById(R.id.switch_weather)
         textWeatherStatus = findViewById(R.id.text_weather_status)
-        weatherCityRow = findViewById(R.id.weather_city_row)
-        inputWeatherCity = findViewById(R.id.input_weather_city)
-        btnWeatherApply = findViewById(R.id.btn_weather_apply)
-        btnWeatherGps = findViewById(R.id.btn_weather_gps)
         switchBluetooth = findViewById(R.id.switch_bluetooth)
         switchAlarm = findViewById(R.id.switch_alarm)
         switchPrayer = findViewById(R.id.switch_prayer)
@@ -238,6 +284,22 @@ class MainActivity : AppCompatActivity() {
         checkChimeQuiet = findViewById(R.id.check_chime_quiet)
         btnTestChime = findViewById(R.id.btn_test_chime)
         toggleTapAction = findViewById(R.id.toggle_tap_action)
+
+        textLocationSummary = findViewById(R.id.text_location_summary)
+        inputWeatherCity = findViewById(R.id.input_weather_city)
+        btnWeatherApply = findViewById(R.id.btn_weather_apply)
+        btnWeatherGps = findViewById(R.id.btn_weather_gps)
+
+        textBtPermStatus = findViewById(R.id.text_bt_perm_status)
+        btnGrantBt = findViewById(R.id.btn_grant_bt)
+
+        inputCounterTitle = findViewById(R.id.input_counter_title)
+        inputCounterTarget = findViewById(R.id.input_counter_target)
+        inputCounterStep = findViewById(R.id.input_counter_step)
+        btnCounterMinus = findViewById(R.id.btn_counter_minus)
+        btnCounterPlus = findViewById(R.id.btn_counter_plus)
+        btnCounterReset = findViewById(R.id.btn_counter_reset)
+
         btnPrimary = findViewById(R.id.btn_primary_action)
         btnSecondary = findViewById(R.id.btn_secondary_action)
 
@@ -250,6 +312,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyConfigToControls() {
+        val tabId = when (activeTab) {
+            TAB_WEATHER -> R.id.tab_weather
+            TAB_BATTERY -> R.id.tab_battery
+            TAB_PRAYER -> R.id.tab_prayer
+            TAB_COUNTER -> R.id.tab_counter
+            else -> R.id.tab_clock
+        }
+        chipGroupPack.check(tabId)
+        packTabScroll.visibility = if (isConfigureMode()) View.GONE else View.VISIBLE
+
         val themeChipId = when (config.palette) {
             ThemePalette.LAVENDER -> R.id.chip_theme_lavender
             ThemePalette.LAVENDER_VIVID -> R.id.chip_theme_lavender_vivid
@@ -266,6 +338,10 @@ class MainActivity : AppCompatActivity() {
             ClockWidgetConfig.parseHexColorOrDefault(config.customHex, Color.parseColor("#D0BCFF"))
         )
 
+        val snappedOpacity = ((config.bgOpacity / 5f).roundToInt() * 5).coerceIn(0, 100)
+        sliderBgOpacity.value = snappedOpacity.toFloat()
+        textOpacityValue.text = "${snappedOpacity}%"
+
         toggleLayoutMode.check(
             if (config.layoutMode == ClockLayoutMode.STACKED) R.id.btn_layout_stacked
             else R.id.btn_layout_horizontal
@@ -280,10 +356,6 @@ class MainActivity : AppCompatActivity() {
 
         switchPulse.isChecked = config.pulseColons
 
-        val snappedOpacity = ((config.bgOpacity / 5f).roundToInt() * 5).coerceIn(0, 100)
-        sliderBgOpacity.value = snappedOpacity.toFloat()
-        textOpacityValue.text = "${snappedOpacity}%"
-
         val snappedScale = ((config.textScale / 5f).roundToInt() * 5).coerceIn(70, 100)
         sliderTextScale.value = snappedScale.toFloat()
         textScaleValue.text = "${snappedScale}%"
@@ -294,7 +366,6 @@ class MainActivity : AppCompatActivity() {
         switchBluetooth.isChecked = config.showBluetooth
         switchAlarm.isChecked = config.showAlarm
         switchPrayer.isChecked = config.showPrayer
-        updateCityRowVisibility()
         inputWeatherCity.setText(WeatherRepository.getLocation(this).city)
 
         switchChime.isChecked = config.hourlyChime
@@ -304,19 +375,51 @@ class MainActivity : AppCompatActivity() {
             if (config.tapAction == TapAction.OPEN_SETTINGS) R.id.btn_tap_settings
             else R.id.btn_tap_clock
         )
+
+        inputCounterTitle.setText(counterConfig.title)
+        inputCounterTarget.setText(counterConfig.target.toString())
+        inputCounterStep.setText(counterConfig.step.toString())
     }
 
-    private fun updateCityRowVisibility() {
-        weatherCityRow.visibility = if (config.showWeather || config.showPrayer) View.VISIBLE else View.GONE
+    private fun updateTabVisibility() {
+        sectionClock.visibility = if (activeTab == TAB_CLOCK) View.VISIBLE else View.GONE
+        val showLoc = activeTab == TAB_WEATHER ||
+            activeTab == TAB_PRAYER ||
+            (activeTab == TAB_CLOCK && (config.showWeather || config.showPrayer))
+        sectionLocation.visibility = if (showLoc) View.VISIBLE else View.GONE
+        sectionBattery.visibility = if (activeTab == TAB_BATTERY) View.VISIBLE else View.GONE
+        sectionCounter.visibility = if (activeTab == TAB_COUNTER) View.VISIBLE else View.GONE
     }
 
     private fun updatePreviewStageHeight() {
-        val dp = if (config.layoutMode == ClockLayoutMode.STACKED) 224 else 156
+        val dp = when (activeTab) {
+            TAB_CLOCK -> if (config.layoutMode == ClockLayoutMode.STACKED) 224 else 156
+            TAB_WEATHER -> 206
+            TAB_BATTERY -> 140
+            TAB_PRAYER -> 178
+            TAB_COUNTER -> 182
+            else -> 156
+        }
         val px = (dp * resources.displayMetrics.density).roundToInt()
         previewStage.updateLayoutParams { height = px }
     }
 
     private fun setupListeners() {
+        chipGroupPack.setOnCheckedStateChangeListener { _, checkedIds ->
+            val selected = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            activeTab = when (selected) {
+                R.id.tab_weather -> TAB_WEATHER
+                R.id.tab_battery -> TAB_BATTERY
+                R.id.tab_prayer -> TAB_PRAYER
+                R.id.tab_counter -> TAB_COUNTER
+                else -> TAB_CLOCK
+            }
+            updateTabVisibility()
+            updatePreviewStageHeight()
+            updateActionButtons()
+            renderPreview()
+        }
+
         chipGroupTheme.setOnCheckedStateChangeListener { _, checkedIds ->
             val selected = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
             val palette = when (selected) {
@@ -348,6 +451,13 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        sliderBgOpacity.addOnChangeListener { _, value, _ ->
+            val v = value.roundToInt().coerceIn(0, 100)
+            config = config.copy(bgOpacity = v)
+            textOpacityValue.text = "${v}%"
+            renderPreview()
+        }
+
         toggleLayoutMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
             val mode = if (checkedId == R.id.btn_layout_stacked) {
@@ -376,13 +486,6 @@ class MainActivity : AppCompatActivity() {
             renderPreview()
         }
 
-        sliderBgOpacity.addOnChangeListener { _, value, _ ->
-            val v = value.roundToInt().coerceIn(0, 100)
-            config = config.copy(bgOpacity = v)
-            textOpacityValue.text = "${v}%"
-            renderPreview()
-        }
-
         sliderTextScale.addOnChangeListener { _, value, _ ->
             val v = value.roundToInt().coerceIn(70, 100)
             config = config.copy(textScale = v)
@@ -402,7 +505,7 @@ class MainActivity : AppCompatActivity() {
 
         switchWeather.setOnCheckedChangeListener { _, checked ->
             config = config.copy(showWeather = checked)
-            updateCityRowVisibility()
+            updateTabVisibility()
             if (checked) {
                 WeatherRepository.refreshIfStale(this) {
                     updateWeatherStatusUi()
@@ -424,6 +527,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        btnGrantBt.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+        }
+
         switchAlarm.setOnCheckedChangeListener { _, checked ->
             config = config.copy(showAlarm = checked)
             renderPreview()
@@ -431,7 +540,7 @@ class MainActivity : AppCompatActivity() {
 
         switchPrayer.setOnCheckedChangeListener { _, checked ->
             config = config.copy(showPrayer = checked)
-            updateCityRowVisibility()
+            updateTabVisibility()
             if (checked) {
                 PrayerRepository.refreshIfStale(this) {
                     updatePrayerStatusUi()
@@ -484,6 +593,39 @@ class MainActivity : AppCompatActivity() {
             config = config.copy(tapAction = tap)
         }
 
+        // Counter controls
+        val counterWatcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val title = inputCounterTitle.text?.toString()?.trim().orEmpty().ifBlank { "Objectif" }
+                val target = inputCounterTarget.text?.toString()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                val step = inputCounterStep.text?.toString()?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                counterConfig = counterConfig.copy(title = title, target = target, step = step)
+                persistCounterAndRefresh()
+            }
+        }
+        inputCounterTitle.addTextChangedListener(counterWatcher)
+        inputCounterTarget.addTextChangedListener(counterWatcher)
+        inputCounterStep.addTextChangedListener(counterWatcher)
+
+        btnCounterMinus.setOnClickListener {
+            val next = (counterConfig.count - counterConfig.step.coerceAtLeast(1)).coerceAtLeast(0)
+            counterConfig = counterConfig.copy(count = next)
+            persistCounterAndRefresh()
+        }
+
+        btnCounterPlus.setOnClickListener {
+            val next = counterConfig.count + counterConfig.step.coerceAtLeast(1)
+            counterConfig = counterConfig.copy(count = next)
+            persistCounterAndRefresh()
+        }
+
+        btnCounterReset.setOnClickListener {
+            counterConfig = counterConfig.copy(count = 0)
+            persistCounterAndRefresh()
+        }
+
         btnPrimary.setOnClickListener {
             if (isConfigureMode()) {
                 WidgetPrefs.saveForWidget(this, appWidgetId, config)
@@ -501,40 +643,54 @@ class MainActivity : AppCompatActivity() {
                 finish()
             } else {
                 WidgetPrefs.saveDefaults(this, config)
-                requestPinWidget()
+                CounterPrefs.saveDefaults(this, counterConfig)
+                requestPinCurrentTabWidget()
             }
         }
 
         btnSecondary.setOnClickListener {
             WidgetPrefs.saveDefaults(this, config)
+            CounterPrefs.saveDefaults(this, counterConfig)
+            if (editingCounterWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                CounterPrefs.saveForWidget(this, editingCounterWidgetId, counterConfig)
+            }
             val manager = AppWidgetManager.getInstance(this)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(this, PixelClockWidgetProvider::class.java)
-            )
-            for (id in ids) {
+            val clockIds = manager.getAppWidgetIds(ComponentName(this, PixelClockWidgetProvider::class.java))
+            for (id in clockIds) {
                 WidgetPrefs.saveForWidget(this, id, config)
                 PixelClockWidgetProvider.updateWidget(this, manager, id)
             }
+            WeatherForecastWidgetProvider.updateAllWidgets(this)
+            BatteryWidgetProvider.updateAllWidgets(this)
+            PrayerTimesWidgetProvider.updateAllWidgets(this)
+            CounterWidgetProvider.updateAllWidgets(this)
             ClockTickerService.ensureRunning(this)
             Toast.makeText(this, R.string.toast_saved, Toast.LENGTH_SHORT).show()
         }
     }
 
+    private fun persistCounterAndRefresh() {
+        CounterPrefs.saveDefaults(this, counterConfig)
+        if (editingCounterWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            CounterPrefs.saveForWidget(this, editingCounterWidgetId, counterConfig)
+            CounterWidgetProvider.updateWidget(this, AppWidgetManager.getInstance(this), editingCounterWidgetId)
+        }
+        renderPreview()
+    }
+
     private fun submitCitySearch() {
         val query = inputWeatherCity.text?.toString()?.trim().orEmpty()
         if (query.isEmpty()) return
-        textWeatherStatus.setText(R.string.weather_loading)
+        textLocationSummary.setText(R.string.weather_loading)
         btnWeatherApply.isEnabled = false
         WeatherRepository.searchAndApplyCity(this, query) { result ->
             btnWeatherApply.isEnabled = true
             result.onSuccess { data ->
                 inputWeatherCity.setText(data.city)
                 updateWeatherStatusUi()
-                if (config.showPrayer) {
-                    PrayerRepository.refreshIfStale(this, force = true) {
-                        updatePrayerStatusUi()
-                        renderPreview()
-                    }
+                PrayerRepository.refreshIfStale(this, force = true) {
+                    updatePrayerStatusUi()
+                    renderPreview()
                 }
                 renderPreview()
                 Toast.makeText(this, "${data.city} : ${data.tempC}°C", Toast.LENGTH_SHORT).show()
@@ -565,7 +721,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        textWeatherStatus.setText(R.string.weather_loading)
+        textLocationSummary.setText(R.string.weather_loading)
         btnWeatherGps.isEnabled = false
 
         val lat = bestLoc.latitude
@@ -577,11 +733,9 @@ class MainActivity : AppCompatActivity() {
                 result.onSuccess { data ->
                     inputWeatherCity.setText(data.city)
                     updateWeatherStatusUi()
-                    if (config.showPrayer) {
-                        PrayerRepository.refreshIfStale(this, force = true) {
-                            updatePrayerStatusUi()
-                            renderPreview()
-                        }
+                    PrayerRepository.refreshIfStale(this, force = true) {
+                        updatePrayerStatusUi()
+                        renderPreview()
                     }
                     renderPreview()
                     Toast.makeText(this, "${data.city} : ${data.tempC}°C", Toast.LENGTH_SHORT).show()
@@ -606,102 +760,157 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateWeatherStatusUi() {
-        if (!config.showWeather) {
-            textWeatherStatus.setText(R.string.opt_weather_sub)
-            return
-        }
         val cached = WeatherRepository.getCachedWeather(this)
         if (cached != null) {
-            textWeatherStatus.text = "${cached.city} · ${cached.tempC}°C — ${cached.labelFr()}"
+            val summary = "${cached.city} · ${cached.tempC}°C — ${cached.labelFr()}"
+            textLocationSummary.text = summary
+            if (config.showWeather) {
+                textWeatherStatus.text = summary
+            } else {
+                textWeatherStatus.setText(R.string.opt_weather_sub)
+            }
         } else {
-            textWeatherStatus.setText(R.string.weather_loading)
+            textLocationSummary.text = WeatherRepository.getLocation(this).city
+            if (config.showWeather) {
+                textWeatherStatus.setText(R.string.weather_loading)
+            } else {
+                textWeatherStatus.setText(R.string.opt_weather_sub)
+            }
         }
     }
 
     private fun updatePrayerStatusUi() {
-        if (!config.showPrayer) {
-            textPrayerStatus.setText(R.string.opt_prayer_sub)
-            return
-        }
         val next = PrayerRepository.getNextPrayer(this)
-        if (next != null) {
-            textPrayerStatus.text = "Prochaine : ${next.shortLabel()} (${WeatherRepository.getLocation(this).city})"
+        if (config.showPrayer) {
+            if (next != null) {
+                textPrayerStatus.text = "Prochaine : ${next.shortLabel()} (${WeatherRepository.getLocation(this).city})"
+            } else {
+                textPrayerStatus.setText(R.string.weather_loading)
+            }
         } else {
-            textPrayerStatus.setText(R.string.weather_loading)
+            textPrayerStatus.setText(R.string.opt_prayer_sub)
+        }
+    }
+
+    private fun updateBatteryPermissionUi() {
+        val granted = BluetoothBatteryHelper.hasPermission(this)
+        if (granted) {
+            textBtPermStatus.setText(R.string.bt_granted_status)
+            btnGrantBt.visibility = View.GONE
+        } else {
+            textBtPermStatus.setText(R.string.bt_needed_status)
+            btnGrantBt.visibility = View.VISIBLE
         }
     }
 
     private fun renderPreview() {
-        val weatherForPreview = if (config.showWeather) {
-            WeatherRepository.getCachedWeather(this)
-                ?: WeatherData(
-                    city = WeatherRepository.getLocation(this).city,
-                    tempC = 9,
-                    weatherCode = 0,
-                    isDay = true,
-                    fetchedAtMs = 0L
-                )
-        } else {
-            null
+        val city = WeatherRepository.getLocation(this).city
+        val bmp = when (activeTab) {
+            TAB_WEATHER -> {
+                val w = WeatherRepository.getCachedWeather(this)?.takeIf { it.daily.isNotEmpty() }
+                    ?: WeatherData.samplePreview(city)
+                PackWidgetRenderer.renderWeather5Day(this, config, w, 320, 174)
+            }
+            TAB_BATTERY -> {
+                val phone = PhoneBatteryHelper.getPhoneBattery(this)
+                val bt = BluetoothBatteryHelper.getConnectedDeviceBattery(this)
+                    ?: BluetoothBatteryInfo("Casque", 85)
+                PackWidgetRenderer.renderBattery(this, config, phone, bt, 320, 108)
+            }
+            TAB_PRAYER -> {
+                val sched = PrayerRepository.getCachedSchedule(this)
+                    ?: PrayerSchedule.samplePreview(city)
+                PackWidgetRenderer.renderPrayerTimes(this, config, sched, 320, 146)
+            }
+            TAB_COUNTER -> {
+                PackWidgetRenderer.renderCounter(this, config, counterConfig, 240, 150)
+            }
+            else -> {
+                val weatherForPreview = if (config.showWeather) {
+                    WeatherRepository.getCachedWeather(this) ?: WeatherData.samplePreview(city)
+                } else null
+                val btForPreview = if (config.showBluetooth) {
+                    BluetoothBatteryHelper.getConnectedDeviceBattery(this)
+                        ?: BluetoothBatteryInfo("Casque", 85)
+                } else null
+                val alarmForPreview = if (config.showAlarm) {
+                    NextAlarmHelper.getNextAlarmLabel(this, config.use24Hour) ?: "07:30"
+                } else null
+                val prayerForPreview = if (config.showPrayer) {
+                    PrayerRepository.getNextPrayer(this) ?: NextPrayer("Maghrib", "17:04")
+                } else null
+                val isStacked = config.layoutMode == ClockLayoutMode.STACKED
+                ClockBitmapRenderer.render(
+                    context = this,
+                    config = config,
+                    widthDp = if (isStacked) 240 else 320,
+                    heightDp = if (isStacked) 190 else 124,
+                    snapshot = GlanceSnapshot(
+                        weather = weatherForPreview,
+                        bluetooth = btForPreview,
+                        nextAlarm = alarmForPreview,
+                        nextPrayer = prayerForPreview
+                    )
+                ).bitmap
+            }
         }
-
-        val btForPreview = if (config.showBluetooth) {
-            BluetoothBatteryHelper.getConnectedDeviceBattery(this)
-                ?: BluetoothBatteryInfo("Casque", 85)
-        } else {
-            null
-        }
-
-        val alarmForPreview = if (config.showAlarm) {
-            NextAlarmHelper.getNextAlarmLabel(this, config.use24Hour) ?: "07:30"
-        } else {
-            null
-        }
-
-        val prayerForPreview = if (config.showPrayer) {
-            PrayerRepository.getNextPrayer(this) ?: NextPrayer("Maghrib", "17:12")
-        } else {
-            null
-        }
-
-        val isStacked = config.layoutMode == ClockLayoutMode.STACKED
-        val rendered = ClockBitmapRenderer.render(
-            context = this,
-            config = config,
-            widthDp = if (isStacked) 240 else 320,
-            heightDp = if (isStacked) 190 else 124,
-            snapshot = GlanceSnapshot(
-                weather = weatherForPreview,
-                bluetooth = btForPreview,
-                nextAlarm = alarmForPreview,
-                nextPrayer = prayerForPreview
-            )
-        )
-        previewClockImage.setImageBitmap(rendered.bitmap)
+        previewClockImage.setImageBitmap(bmp)
     }
 
     private fun updateActionButtons() {
         if (isConfigureMode()) {
             btnPrimary.setText(R.string.btn_apply_widget)
             btnSecondary.visibility = View.GONE
-        } else {
-            btnPrimary.setText(R.string.btn_add_widget)
-            val manager = AppWidgetManager.getInstance(this)
-            val existing = manager.getAppWidgetIds(
-                ComponentName(this, PixelClockWidgetProvider::class.java)
-            )
-            btnSecondary.visibility = if (existing.isNotEmpty()) View.VISIBLE else View.GONE
+            return
         }
+
+        val primaryTextRes = when (activeTab) {
+            TAB_WEATHER -> R.string.btn_add_weather
+            TAB_BATTERY -> R.string.btn_add_battery
+            TAB_PRAYER -> R.string.btn_add_prayer
+            TAB_COUNTER -> R.string.btn_add_counter
+            else -> R.string.btn_add_clock
+        }
+        btnPrimary.setText(primaryTextRes)
+
+        val manager = AppWidgetManager.getInstance(this)
+        val hasAnyPlaced = listOf(
+            PixelClockWidgetProvider::class.java,
+            WeatherForecastWidgetProvider::class.java,
+            BatteryWidgetProvider::class.java,
+            PrayerTimesWidgetProvider::class.java,
+            CounterWidgetProvider::class.java
+        ).any { manager.getAppWidgetIds(ComponentName(this, it)).isNotEmpty() }
+
+        btnSecondary.visibility = if (hasAnyPlaced) View.VISIBLE else View.GONE
     }
 
-    private fun requestPinWidget() {
+    private fun requestPinCurrentTabWidget() {
         val manager = AppWidgetManager.getInstance(this)
-        val provider = ComponentName(this, PixelClockWidgetProvider::class.java)
+        val cls = when (activeTab) {
+            TAB_WEATHER -> WeatherForecastWidgetProvider::class.java
+            TAB_BATTERY -> BatteryWidgetProvider::class.java
+            TAB_PRAYER -> PrayerTimesWidgetProvider::class.java
+            TAB_COUNTER -> CounterWidgetProvider::class.java
+            else -> PixelClockWidgetProvider::class.java
+        }
+        val provider = ComponentName(this, cls)
         if (manager.isRequestPinAppWidgetSupported) {
             manager.requestPinAppWidget(provider, null, null)
             Toast.makeText(this, R.string.toast_pin_requested, Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(this, R.string.toast_pin_unsupported, Toast.LENGTH_LONG).show()
         }
+    }
+
+    companion object {
+        const val EXTRA_INITIAL_TAB = "extra_initial_tab"
+        const val EXTRA_COUNTER_WIDGET_ID = "extra_counter_widget_id"
+
+        const val TAB_CLOCK = 0
+        const val TAB_WEATHER = 1
+        const val TAB_BATTERY = 2
+        const val TAB_PRAYER = 3
+        const val TAB_COUNTER = 4
     }
 }

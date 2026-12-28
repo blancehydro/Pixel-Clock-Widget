@@ -1,31 +1,31 @@
-# Pixel Clock Widget (Android)
+# Pixel Clock Widget Pack (Android)
 
 ![Aperçu Pixel Clock Widget](docs/preview.png)
 
-Widget d'horloge Android natif au style Material You sombre, avec rendu haute résolution en police **Outfit SemiBold tabulaire**, ligne *At a Glance* modulaire et personnalisation complète.
+Pack de **5 widgets Android natifs** au style Material You sombre, avec rendu haute résolution en police **Outfit SemiBold tabulaire**, icônes **Material Symbols Rounded** et hub unifié de personnalisation.
 
 > Projet indépendant, non affilié à Google LLC.  
 > **Usage strictement non commercial** : toute utilisation dans un projet ou service payant/commercial est interdite (voir [LICENSE](LICENSE)).
 
-## Fonctionnalités
+## Les 5 widgets du pack
 
-- **Typographie fidèle sur Android 8 à 16** : rendu Canvas haute résolution avec police tabulaire dérivée d'Outfit SemiBold (glyphes `tnum` à largeur fixe et empattements plats sur le `1`, deux-points optiquement centrés et atténués) — contourne le blocage des polices `@font/` dans `RemoteViews` sur Android 14–16.
-- **Styles & dispositions** :
-  - **Horizontale** (`13:11:58`) ou **Empilée** (style écran de verrouillage).
-  - **Secondes** : masquées (`HH:mm`), normales (`HH:mm:ss`) ou discrètes (`HH:mm` grand + secondes compactes).
-  - **Pulsation douce des deux-points `:`** en option.
-  - **Palettes** : Lavande (`#141218` / `#D0BCFF`), Lavande +, Pixel Bleu, Sauge, Terracotta, **Material You** dynamique (Android 12+) et **couleur hex personnalisée**.
-  - **Sliders fins** : opacité du fond (`0 %` à `100 %`) et taille du texte (`70 %` à `100 %`).
-- **Ligne *At a Glance* modulaire** :
-  - Date locale formatée
-  - Météo **Open-Meteo** (sans clé API, 9 icônes vectorielles Material Symbols Rounded, choix par ville ou position)
-  - Batterie Bluetooth (casque / écouteurs connectés)
-  - Prochaine alarme système
-  - Prochain horaire de prière (Aladhan UOIF méthode 12)
-- **Son & interactions** :
-  - Carillon horaire à l'heure pile (respecte le mode silencieux + plage nuit `22h–8h` + bouton test).
-  - Zones tactiles séparées : clic sur l'heure → Horloge (ou réglages), clic sur la ligne du bas → rafraîchit et ouvre la météo.
-  - Mise à jour en pause totale dès que l'écran est éteint (`ACTION_SCREEN_OFF`).
+1. **Horloge & At a Glance**
+   - Disposition **Horizontale** (`13:11:58`) ou **Empilée** (style écran de verrouillage).
+   - Secondes **Masquées**, **Normales** ou **Discrètes**, pulsation douce des `:`, carillon à l'heure pile (mode nuit `22h–8h`).
+   - Ligne *At a Glance* modulaire : Date, Météo, Batterie Bluetooth, Prochaine alarme, Prochaine prière.
+2. **Météo 5 jours**
+   - Température actuelle, min/max du jour, risque de pluie et prévisions 5 jours via **Open-Meteo** (sans clé API, ville ou position).
+3. **Batterie & Appareils**
+   - Niveau de batterie du téléphone (avec indicateur de charge) et des appareils Bluetooth connectés dans des barres pilules Material 3.
+4. **Horaires de prière**
+   - Les 5 prières du jour (Aladhan UOIF méthode 12) avec mise en avant de la prochaine prière et compte à rebours en direct.
+5. **Compteur / Objectif interactif**
+   - Boutons `−` et `+` directement utilisables sur l'écran d'accueil, nom/objectif/pas personnalisables et barre de progression.
+
+## Thème partagé du pack
+- Palettes **Lavande** (`#141218` / `#D0BCFF`), **Lavande +**, **Pixel Bleu**, **Sauge**, **Terracotta**, **Material You** dynamique (Android 12+) et **couleur hex personnalisée**.
+- Slider d'**opacité du fond** (`0 %` à `100 %`) appliqué uniformément sur tous les widgets du pack.
+- Rendu Canvas haute résolution en police tabulaire dérivée d'Outfit SemiBold (contourne le blocage `@font/` des `RemoteViews` sur Android 14–16).
 
 ## Installation
 

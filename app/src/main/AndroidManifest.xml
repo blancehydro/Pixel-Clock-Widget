@@ -14,6 +14,9 @@
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.POWER_USAGE_SUMMARY" />
+        </intent>
         <package android:name="com.google.android.deskclock" />
         <package android:name="com.sec.android.app.clockpackage" />
         <package android:name="com.android.deskclock" />
@@ -55,6 +58,7 @@
                 android:value="Live custom-font home screen clock widget updater paused automatically when screen is off" />
         </service>
 
+        <!-- Widget 1: Clock & At a Glance -->
         <receiver
             android:name=".PixelClockWidgetProvider"
             android:exported="true"
@@ -73,6 +77,79 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/pixel_clock_widget_info" />
+        </receiver>
+
+        <!-- Widget 2: 5-Day Weather Forecast -->
+        <receiver
+            android:name=".WeatherForecastWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_weather_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="com.pixeldeck.clockwidget.ACTION_WEATHER_WIDGET_TAP" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_forecast_widget_info" />
+        </receiver>
+
+        <!-- Widget 3: Battery & Bluetooth Devices -->
+        <receiver
+            android:name=".BatteryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_battery_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/battery_widget_info" />
+        </receiver>
+
+        <!-- Widget 4: Daily Prayer Times -->
+        <receiver
+            android:name=".PrayerTimesWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_prayer_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="com.pixeldeck.clockwidget.ACTION_PRAYER_WIDGET_TAP" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/prayer_times_widget_info" />
+        </receiver>
+
+        <!-- Widget 5: Interactive Counter / Habit Goal -->
+        <receiver
+            android:name=".CounterWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_counter_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="com.pixeldeck.clockwidget.ACTION_COUNTER_MINUS" />
+                <action android:name="com.pixeldeck.clockwidget.ACTION_COUNTER_PLUS" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/counter_widget_info" />
         </receiver>
 
     </application>

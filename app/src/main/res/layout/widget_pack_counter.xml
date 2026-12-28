@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget_transparent"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/pack_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/widget_counter_label"
+        android:scaleType="fitCenter" />
+
+    <!-- Interactive touch zones: left = minus, center = edit, right = plus -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/hit_minus"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="33" />
+
+        <FrameLayout
+            android:id="@+id/hit_center"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="34" />
+
+        <FrameLayout
+            android:id="@+id/hit_plus"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="33" />
+
+    </LinearLayout>
+
+</FrameLayout>

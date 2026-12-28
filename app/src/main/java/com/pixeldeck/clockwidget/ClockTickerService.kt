@@ -29,7 +29,7 @@ class ClockTickerService : Service() {
     private var receiverRegistered = false
 
     private val tickRunnable = Runnable {
-        if (!hasPlacedWidgets()) {
+        if (!hasPlacedClockWidgets()) {
             stopSelf()
             return@Runnable
         }
@@ -49,19 +49,32 @@ class ClockTickerService : Service() {
                 }
                 BluetoothBatteryHelper.ACTION_BATTERY_LEVEL_CHANGED -> {
                     BluetoothBatteryHelper.onBatteryBroadcast(intent)
-                    if (hasPlacedWidgets() && isScreenInteractive()) {
+                    if (isScreenInteractive()) {
                         PixelClockWidgetProvider.updateAllWidgets(applicationContext)
+                        BatteryWidgetProvider.updateAllWidgets(applicationContext)
                     }
                 }
                 BluetoothDevice.ACTION_ACL_CONNECTED,
-                BluetoothDevice.ACTION_ACL_DISCONNECTED,
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                    if (isScreenInteractive()) {
+                        PixelClockWidgetProvider.updateAllWidgets(applicationContext)
+                        BatteryWidgetProvider.updateAllWidgets(applicationContext)
+                    }
+                }
+                Intent.ACTION_BATTERY_CHANGED,
+                Intent.ACTION_POWER_CONNECTED,
+                Intent.ACTION_POWER_DISCONNECTED -> {
+                    if (isScreenInteractive()) {
+                        BatteryWidgetProvider.updateAllWidgets(applicationContext)
+                    }
+                }
                 AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> {
-                    if (hasPlacedWidgets() && isScreenInteractive()) {
+                    if (isScreenInteractive()) {
                         PixelClockWidgetProvider.updateAllWidgets(applicationContext)
                     }
                 }
                 Intent.ACTION_TIME_TICK -> {
-                    if (!hasPlacedWidgets()) {
+                    if (!hasPlacedClockWidgets()) {
                         stopSelf()
                         return
                     }
@@ -69,6 +82,8 @@ class ClockTickerService : Service() {
                     checkHourlyChime(now)
                     if (isScreenInteractive()) {
                         PixelClockWidgetProvider.updateAllWidgets(applicationContext, now)
+                        PrayerTimesWidgetProvider.updateAllWidgets(applicationContext, now)
+                        BatteryWidgetProvider.updateAllWidgets(applicationContext)
                         scheduleNextTick()
                     }
                 }
@@ -77,11 +92,14 @@ class ClockTickerService : Service() {
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,
                 Intent.ACTION_LOCALE_CHANGED -> {
-                    if (!hasPlacedWidgets()) {
+                    if (!hasPlacedClockWidgets()) {
                         stopSelf()
                         return
                     }
-                    PixelClockWidgetProvider.updateAllWidgets(applicationContext)
+                    val now = Date()
+                    PixelClockWidgetProvider.updateAllWidgets(applicationContext, now)
+                    PrayerTimesWidgetProvider.updateAllWidgets(applicationContext, now)
+                    BatteryWidgetProvider.updateAllWidgets(applicationContext)
                     scheduleNextTick()
                 }
             }
@@ -96,7 +114,7 @@ class ClockTickerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureForeground()
-        if (!hasPlacedWidgets()) {
+        if (!hasPlacedClockWidgets()) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -178,6 +196,8 @@ class ClockTickerService : Service() {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
             addAction(Intent.ACTION_LOCALE_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
@@ -197,16 +217,16 @@ class ClockTickerService : Service() {
         return pm?.isInteractive ?: true
     }
 
-    private fun hasPlacedWidgets(): Boolean = getPlacedWidgetIds().isNotEmpty()
+    private fun hasPlacedClockWidgets(): Boolean = getPlacedClockWidgetIds().isNotEmpty()
 
-    private fun getPlacedWidgetIds(): IntArray {
+    private fun getPlacedClockWidgetIds(): IntArray {
         val manager = AppWidgetManager.getInstance(applicationContext)
         val component = ComponentName(applicationContext, PixelClockWidgetProvider::class.java)
         return manager.getAppWidgetIds(component)
     }
 
     private fun anyWidgetNeedsPerSecondTick(): Boolean {
-        for (id in getPlacedWidgetIds()) {
+        for (id in getPlacedClockWidgetIds()) {
             if (WidgetPrefs.loadForWidget(applicationContext, id).needsPerSecondTick) {
                 return true
             }
@@ -215,7 +235,7 @@ class ClockTickerService : Service() {
     }
 
     private fun checkHourlyChime(now: Date) {
-        for (id in getPlacedWidgetIds()) {
+        for (id in getPlacedClockWidgetIds()) {
             val cfg = WidgetPrefs.loadForWidget(applicationContext, id)
             if (cfg.hourlyChime) {
                 HourlyChimePlayer.checkAndPlayHourlyChime(applicationContext, cfg.chimeQuietNight, now)

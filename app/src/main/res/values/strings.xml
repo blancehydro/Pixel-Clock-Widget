@@ -1,16 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pixel Clock</string>
-    <string name="widget_label">Pixel Clock</string>
-    <string name="widget_description">Horloge numérique minimaliste Material You (Outfit tabulaire)</string>
-    <string name="subtitle_config">Personnalisation du widget horloge</string>
+    <string name="subtitle_config">Pack de widgets Material You</string>
 
+    <!-- Widget Pack Names & Descriptions -->
+    <string name="widget_label">Horloge &amp; At a Glance</string>
+    <string name="widget_description">Horloge numérique Material You en police Outfit tabulaire</string>
+    <string name="widget_weather_label">Météo 5 jours</string>
+    <string name="widget_weather_desc">Température actuelle et prévisions 5 jours Open-Meteo</string>
+    <string name="widget_battery_label">Batterie &amp; Appareils</string>
+    <string name="widget_battery_desc">Batterie du téléphone et des appareils Bluetooth connectés</string>
+    <string name="widget_prayer_label">Horaires de prière</string>
+    <string name="widget_prayer_desc">Les 5 prières du jour avec compte à rebours en direct</string>
+    <string name="widget_counter_label">Compteur / Objectif</string>
+    <string name="widget_counter_desc">Compteur interactif (+ / -) avec barre de progression</string>
+
+    <!-- Pack Tabs -->
+    <string name="tab_clock">Horloge</string>
+    <string name="tab_weather">Météo 5j</string>
+    <string name="tab_battery">Batterie</string>
+    <string name="tab_prayer">Prières</string>
+    <string name="tab_counter">Compteur</string>
+
+    <!-- Sections -->
+    <string name="section_pack">Widget du pack</string>
     <string name="section_preview">Aperçu en direct</string>
-    <string name="section_theme">Palette</string>
-    <string name="section_style">Style et disposition</string>
+    <string name="section_theme">Thème du pack (partagé)</string>
+    <string name="section_style">Style de l\'horloge</string>
     <string name="section_glance">Affichage et At a Glance</string>
     <string name="section_sound">Son et interaction</string>
+    <string name="section_location">Localisation météo &amp; prières</string>
+    <string name="section_battery_opts">Options batterie</string>
+    <string name="section_counter_opts">Réglages du compteur</string>
 
+    <!-- Palettes -->
     <string name="theme_lavender">Lavande</string>
     <string name="theme_lavender_vivid">Lavande +</string>
     <string name="theme_blue">Pixel Bleu</string>
@@ -20,6 +43,7 @@
     <string name="theme_custom">Perso</string>
     <string name="custom_hex_hint">Couleur hex (ex. #D0BCFF)</string>
 
+    <!-- Clock Style -->
     <string name="layout_label">Disposition</string>
     <string name="layout_horizontal">Horizontale</string>
     <string name="layout_stacked">Empilée</string>
@@ -30,11 +54,12 @@
     <string name="seconds_compact">Discrètes</string>
 
     <string name="opt_pulse">Pulsation des deux-points</string>
-    <string name="opt_pulse_sub">Animation douce façon Pixel Deck</string>
+    <string name="opt_pulse_sub">Animation douce à chaque seconde</string>
 
     <string name="opacity_label">Opacité du fond</string>
     <string name="scale_label">Taille du texte</string>
 
+    <!-- At a Glance -->
     <string name="opt_24h">Format 24 heures</string>
     <string name="opt_24h_sub">Désactiver pour le format 12 heures</string>
     <string name="opt_date">Afficher la date</string>
@@ -48,15 +73,27 @@
     <string name="opt_prayer">Prochaine prière</string>
     <string name="opt_prayer_sub">Horaires UOIF selon ta ville</string>
 
+    <!-- Location -->
     <string name="weather_city_hint">Ville (ex. Grenoble, Paris…)</string>
     <string name="weather_btn_apply">OK</string>
     <string name="weather_btn_gps">Position</string>
     <string name="weather_loading">Chargement…</string>
     <string name="weather_loc_unavailable">Position indisponible, saisis ta ville</string>
     <string name="bt_perm_denied">Autorisation Bluetooth refusée</string>
+    <string name="bt_grant_btn">Autoriser Bluetooth</string>
+    <string name="bt_granted_status">Accès Bluetooth actif — les appareils connectés s\'affichent automatiquement</string>
+    <string name="bt_needed_status">Autorise Bluetooth pour afficher la batterie de tes écouteurs / casque</string>
 
+    <!-- Counter -->
+    <string name="counter_title_hint">Nom du compteur (ex. Eau, Séances, Jours…)</string>
+    <string name="counter_target_hint">Objectif (0 = illimité)</string>
+    <string name="counter_step_hint">Pas (+1, +5…)</string>
+    <string name="counter_reset">Réinitialiser à 0</string>
+    <string name="counter_hint_tap">Astuce : appuie sur − ou + directement sur le widget !</string>
+
+    <!-- Sound & Tap -->
     <string name="opt_chime">Carillon à l\'heure pile</string>
-    <string name="opt_chime_sub">Joue Pixel Chime à :00 (hors mode silencieux)</string>
+    <string name="opt_chime_sub">Joue un carillon à :00 (hors mode silencieux)</string>
     <string name="opt_chime_quiet">Silencieux la nuit (22h – 8h)</string>
     <string name="btn_test_chime">Tester le son</string>
 
@@ -64,10 +101,15 @@
     <string name="tap_clock">Ouvrir l\'Horloge</string>
     <string name="tap_settings">Ouvrir les réglages</string>
 
-    <string name="btn_add_widget">Ajouter à l\'écran d\'accueil</string>
+    <!-- Buttons -->
+    <string name="btn_add_clock">Ajouter « Horloge » à l\'écran</string>
+    <string name="btn_add_weather">Ajouter « Météo 5 jours » à l\'écran</string>
+    <string name="btn_add_battery">Ajouter « Batterie » à l\'écran</string>
+    <string name="btn_add_prayer">Ajouter « Prières » à l\'écran</string>
+    <string name="btn_add_counter">Ajouter « Compteur » à l\'écran</string>
     <string name="btn_apply_widget">Appliquer au widget</string>
-    <string name="btn_apply_all">Mettre à jour les widgets</string>
-    <string name="toast_saved">Réglages appliqués</string>
+    <string name="btn_apply_all">Mettre à jour tous les widgets</string>
+    <string name="toast_saved">Tous les widgets ont été mis à jour</string>
     <string name="toast_pin_unsupported">Ajoute le widget depuis l\'écran d\'accueil (appui long → Widgets → Pixel Clock)</string>
     <string name="toast_pin_requested">Confirmation demandée sur l\'écran d\'accueil</string>
     <string name="notif_channel_name">Horloge en direct</string>

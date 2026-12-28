@@ -22,23 +22,42 @@ data class PrayerSchedule(
     val maghrib: String,
     val isha: String
 ) {
-    fun nextPrayer(now: Date = Date()): NextPrayer? {
+    fun orderedEntries(): List<Pair<String, String>> = listOf(
+        "Fajr" to fajr,
+        "Dhuhr" to dhuhr,
+        "Asr" to asr,
+        "Maghrib" to maghrib,
+        "Isha" to isha
+    )
+
+    fun nextPrayer(now: Date = Date()): NextPrayer? = nextPrayerInfo(now)?.next
+
+    fun nextPrayerInfo(now: Date = Date()): NextPrayerInfo? {
         val cal = Calendar.getInstance().apply { time = now }
         val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        val ordered = listOf(
-            "Fajr" to fajr,
-            "Dhuhr" to dhuhr,
-            "Asr" to asr,
-            "Maghrib" to maghrib,
-            "Isha" to isha
-        )
-        for ((name, timeStr) in ordered) {
+        val ordered = orderedEntries()
+        for (idx in ordered.indices) {
+            val (name, timeStr) = ordered[idx]
             val mins = parseMinutes(timeStr) ?: continue
             if (mins > nowMin) {
-                return NextPrayer(name, timeStr)
+                val diff = mins - nowMin
+                return NextPrayerInfo(
+                    next = NextPrayer(name, timeStr),
+                    index = idx,
+                    countdown = formatCountdown(diff)
+                )
             }
         }
-        return if (fajr.isNotBlank()) NextPrayer("Fajr", fajr) else null
+        val fajrMin = parseMinutes(fajr)
+        if (fajr.isNotBlank() && fajrMin != null) {
+            val diff = (24 * 60 - nowMin) + fajrMin
+            return NextPrayerInfo(
+                next = NextPrayer("Fajr", fajr),
+                index = 0,
+                countdown = formatCountdown(diff)
+            )
+        }
+        return null
     }
 
     private fun parseMinutes(hhmm: String): Int? {
@@ -48,6 +67,28 @@ data class PrayerSchedule(
         val m = parts[1].trim().take(2).toIntOrNull() ?: return null
         return h * 60 + m
     }
+
+    private fun formatCountdown(diffMinutes: Int): String {
+        val h = diffMinutes / 60
+        val m = diffMinutes % 60
+        return when {
+            h > 0 && m > 0 -> "dans ${h}h ${m.toString().padStart(2, '0')}"
+            h > 0 -> "dans ${h}h"
+            else -> "dans ${m} min"
+        }
+    }
+
+    companion object {
+        fun samplePreview(city: String): PrayerSchedule = PrayerSchedule(
+            city = city,
+            dateKey = "2026-12-28",
+            fajr = "06:48",
+            dhuhr = "12:41",
+            asr = "14:52",
+            maghrib = "17:04",
+            isha = "18:40"
+        )
+    }
 }
 
 data class NextPrayer(
@@ -56,6 +97,12 @@ data class NextPrayer(
 ) {
     fun shortLabel(): String = "$name $time"
 }
+
+data class NextPrayerInfo(
+    val next: NextPrayer,
+    val index: Int,
+    val countdown: String
+)
 
 object PrayerRepository {
 
@@ -108,10 +155,8 @@ object PrayerRepository {
         return sched
     }
 
-    fun getNextPrayer(context: Context, now: Date = Date()): NextPrayer? {
-        val sched = getCachedSchedule(context) ?: return null
-        return sched.nextPrayer(now)
-    }
+    fun getNextPrayer(context: Context, now: Date = Date()): NextPrayer? =
+        getCachedSchedule(context)?.nextPrayer(now)
 
     fun refreshIfStale(context: Context, force: Boolean = false, onUpdated: (() -> Unit)? = null) {
         val appCtx = context.applicationContext
@@ -139,7 +184,7 @@ object PrayerRepository {
                     requestMethod = "GET"
                     connectTimeout = 8000
                     readTimeout = 8000
-                    setRequestProperty("User-Agent", "PixelClockWidget/1.3")
+                    setRequestProperty("User-Agent", "PixelClockWidget/2.0")
                 }
                 val body = try {
                     if (conn.responseCode !in 200..299) null
@@ -184,6 +229,7 @@ object PrayerRepository {
             mainHandler.post {
                 if (updated) {
                     PixelClockWidgetProvider.updateAllWidgets(appCtx)
+                    PrayerTimesWidgetProvider.updateAllWidgets(appCtx)
                 }
                 onUpdated?.invoke()
             }

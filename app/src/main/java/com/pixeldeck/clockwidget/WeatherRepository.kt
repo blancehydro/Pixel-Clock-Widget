@@ -3,10 +3,12 @@ package com.pixeldeck.clockwidget
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -18,33 +20,66 @@ data class WeatherLocation(
     val lon: Double = 2.3522
 )
 
+data class DailyForecast(
+    val dateIso: String,
+    val dayShort: String,
+    val weatherCode: Int,
+    val maxC: Int,
+    val minC: Int,
+    val precipProb: Int
+) {
+    fun iconRes(): Int = WeatherData.iconResFor(weatherCode, isDay = true)
+}
+
 data class WeatherData(
     val city: String,
     val tempC: Int,
     val weatherCode: Int,
     val isDay: Boolean,
-    val fetchedAtMs: Long
+    val fetchedAtMs: Long,
+    val daily: List<DailyForecast> = emptyList()
 ) {
-    fun iconRes(): Int = when {
-        weatherCode == 0 -> if (isDay) R.drawable.ic_weather_sunny else R.drawable.ic_weather_clear_night
-        weatherCode <= 2 -> if (isDay) R.drawable.ic_weather_partly_cloudy_day else R.drawable.ic_weather_partly_cloudy_night
-        weatherCode == 3 -> R.drawable.ic_weather_cloud
-        weatherCode == 45 || weatherCode == 48 -> R.drawable.ic_weather_foggy
-        weatherCode in 51..67 || weatherCode in 80..82 -> R.drawable.ic_weather_rainy
-        weatherCode in 71..77 || weatherCode == 85 || weatherCode == 86 -> R.drawable.ic_weather_weather_snowy
-        weatherCode >= 95 -> R.drawable.ic_weather_thunderstorm
-        else -> if (isDay) R.drawable.ic_weather_partly_cloudy_day else R.drawable.ic_weather_partly_cloudy_night
-    }
+    fun iconRes(): Int = iconResFor(weatherCode, isDay)
 
-    fun labelFr(): String = when {
-        weatherCode == 0 -> "Ciel dégagé"
-        weatherCode <= 2 -> "Partiellement nuageux"
-        weatherCode == 3 -> "Couvert"
-        weatherCode == 45 || weatherCode == 48 -> "Brouillard"
-        weatherCode in 51..67 || weatherCode in 80..82 -> "Pluie"
-        weatherCode in 71..77 || weatherCode == 85 || weatherCode == 86 -> "Neige"
-        weatherCode >= 95 -> "Orage"
-        else -> "Météo"
+    fun labelFr(): String = labelFrFor(weatherCode)
+
+    companion object {
+        fun iconResFor(code: Int, isDay: Boolean): Int = when {
+            code == 0 -> if (isDay) R.drawable.ic_weather_sunny else R.drawable.ic_weather_clear_night
+            code <= 2 -> if (isDay) R.drawable.ic_weather_partly_cloudy_day else R.drawable.ic_weather_partly_cloudy_night
+            code == 3 -> R.drawable.ic_weather_cloud
+            code == 45 || code == 48 -> R.drawable.ic_weather_foggy
+            code in 51..67 || code in 80..82 -> R.drawable.ic_weather_rainy
+            code in 71..77 || code == 85 || code == 86 -> R.drawable.ic_weather_weather_snowy
+            code >= 95 -> R.drawable.ic_weather_thunderstorm
+            else -> if (isDay) R.drawable.ic_weather_partly_cloudy_day else R.drawable.ic_weather_partly_cloudy_night
+        }
+
+        fun labelFrFor(code: Int): String = when {
+            code == 0 -> "Ciel dégagé"
+            code <= 2 -> "Partiellement nuageux"
+            code == 3 -> "Couvert"
+            code == 45 || code == 48 -> "Brouillard"
+            code in 51..67 || code in 80..82 -> "Pluie"
+            code in 71..77 || code == 85 || code == 86 -> "Neige"
+            code >= 95 -> "Orage"
+            else -> "Météo"
+        }
+
+        fun samplePreview(city: String): WeatherData = WeatherData(
+            city = city,
+            tempC = 9,
+            weatherCode = 0,
+            isDay = true,
+            fetchedAtMs = 0L,
+            daily = listOf(
+                DailyForecast("2026-12-28", "Lun", 0, 12, 3, 5),
+                DailyForecast("2026-12-29", "Mar", 2, 11, 2, 15),
+                DailyForecast("2026-12-30", "Mer", 61, 8, 4, 70),
+                DailyForecast("2026-12-31", "Jeu", 3, 9, 1, 20),
+                DailyForecast("2027-01-01", "Ven", 0, 13, 2, 0)
+            )
+        )
     }
 }
 
@@ -59,6 +94,7 @@ object WeatherRepository {
     private const val KEY_IS_DAY = "cache_is_day"
     private const val KEY_CACHE_CITY = "cache_city"
     private const val KEY_FETCHED_AT = "cache_fetched_at"
+    private const val KEY_DAILY_JSON = "cache_daily_json"
 
     private const val CACHE_TTL_MS = 20 * 60_000L
     private const val RETRY_COOLDOWN_MS = 60_000L
@@ -100,12 +136,14 @@ object WeatherRepository {
         memoryCache?.let { return it }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!prefs.contains(KEY_FETCHED_AT)) return null
+        val daily = deserializeDaily(prefs.getString(KEY_DAILY_JSON, null))
         val data = WeatherData(
             city = prefs.getString(KEY_CACHE_CITY, getLocation(context).city) ?: "Paris",
             tempC = prefs.getInt(KEY_TEMP, 0),
             weatherCode = prefs.getInt(KEY_CODE, 0),
             isDay = prefs.getBoolean(KEY_IS_DAY, true),
-            fetchedAtMs = prefs.getLong(KEY_FETCHED_AT, 0L)
+            fetchedAtMs = prefs.getLong(KEY_FETCHED_AT, 0L),
+            daily = daily
         )
         memoryCache = data
         return data
@@ -120,6 +158,7 @@ object WeatherRepository {
             .putInt(KEY_CODE, data.weatherCode)
             .putBoolean(KEY_IS_DAY, data.isDay)
             .putLong(KEY_FETCHED_AT, data.fetchedAtMs)
+            .putString(KEY_DAILY_JSON, serializeDaily(data.daily))
             .apply()
     }
 
@@ -131,6 +170,7 @@ object WeatherRepository {
 
         val isFresh = cached != null &&
             cached.city == loc.city &&
+            cached.daily.isNotEmpty() &&
             (now - cached.fetchedAtMs) < CACHE_TTL_MS
 
         if (!force && isFresh) return
@@ -152,6 +192,7 @@ object WeatherRepository {
             mainHandler.post {
                 if (result != null) {
                     PixelClockWidgetProvider.updateAllWidgets(appCtx)
+                    WeatherForecastWidgetProvider.updateAllWidgets(appCtx)
                 }
                 onUpdated?.invoke(result)
             }
@@ -198,6 +239,7 @@ object WeatherRepository {
             mainHandler.post {
                 if (outcome.isSuccess) {
                     PixelClockWidgetProvider.updateAllWidgets(appCtx)
+                    WeatherForecastWidgetProvider.updateAllWidgets(appCtx)
                 }
                 onResult(outcome)
             }
@@ -227,6 +269,7 @@ object WeatherRepository {
             mainHandler.post {
                 if (outcome.isSuccess) {
                     PixelClockWidgetProvider.updateAllWidgets(appCtx)
+                    WeatherForecastWidgetProvider.updateAllWidgets(appCtx)
                 }
                 onResult(outcome)
             }
@@ -236,7 +279,10 @@ object WeatherRepository {
     private fun fetchForecastBlocking(loc: WeatherLocation): WeatherData? {
         val url = String.format(
             Locale.US,
-            "https://api.open-meteo.com/v1/forecast?latitude=%.5f&longitude=%.5f&current=temperature_2m,weather_code,is_day&timezone=auto",
+            "https://api.open-meteo.com/v1/forecast?latitude=%.5f&longitude=%.5f" +
+                "&current=temperature_2m,weather_code,is_day" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+                "&forecast_days=5&timezone=auto",
             loc.lat,
             loc.lon
         )
@@ -244,13 +290,99 @@ object WeatherRepository {
         val cur = json.optJSONObject("current") ?: return null
         val temp = cur.optDouble("temperature_2m", Double.NaN)
         if (temp.isNaN()) return null
+
+        val dailyList = mutableListOf<DailyForecast>()
+        val dailyObj = json.optJSONObject("daily")
+        if (dailyObj != null) {
+            val dates = dailyObj.optJSONArray("time")
+            val codes = dailyObj.optJSONArray("weather_code")
+            val maxs = dailyObj.optJSONArray("temperature_2m_max")
+            val mins = dailyObj.optJSONArray("temperature_2m_min")
+            val probs = dailyObj.optJSONArray("precipitation_probability_max")
+            val count = minOf(
+                dates?.length() ?: 0,
+                codes?.length() ?: 0,
+                maxs?.length() ?: 0,
+                mins?.length() ?: 0
+            ).coerceAtMost(5)
+
+            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val locale = Locale.getDefault()
+            val dayFmt = SimpleDateFormat("EEE", locale)
+
+            for (i in 0 until count) {
+                val iso = dates!!.optString(i, "")
+                val shortName = try {
+                    val d = parser.parse(iso)
+                    if (d != null) {
+                        dayFmt.format(d).replace(".", "").take(3).replaceFirstChar {
+                            if (it.isLowerCase()) it.titlecase(locale) else it.toString()
+                        }
+                    } else iso.takeLast(2)
+                } catch (_: Exception) {
+                    iso.takeLast(2)
+                }
+                dailyList.add(
+                    DailyForecast(
+                        dateIso = iso,
+                        dayShort = shortName,
+                        weatherCode = codes!!.optInt(i, 0),
+                        maxC = maxs!!.optDouble(i, 0.0).roundToInt(),
+                        minC = mins!!.optDouble(i, 0.0).roundToInt(),
+                        precipProb = probs?.optInt(i, 0) ?: 0
+                    )
+                )
+            }
+        }
+
         return WeatherData(
             city = loc.city,
             tempC = temp.roundToInt(),
             weatherCode = cur.optInt("weather_code", 0),
             isDay = cur.optInt("is_day", 1) == 1,
-            fetchedAtMs = System.currentTimeMillis()
+            fetchedAtMs = System.currentTimeMillis(),
+            daily = dailyList
         )
+    }
+
+    private fun serializeDaily(list: List<DailyForecast>): String {
+        val arr = JSONArray()
+        for (d in list) {
+            arr.put(
+                JSONObject()
+                    .put("iso", d.dateIso)
+                    .put("day", d.dayShort)
+                    .put("code", d.weatherCode)
+                    .put("max", d.maxC)
+                    .put("min", d.minC)
+                    .put("prob", d.precipProb)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun deserializeDaily(raw: String?): List<DailyForecast> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val out = mutableListOf<DailyForecast>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(
+                    DailyForecast(
+                        dateIso = o.optString("iso", ""),
+                        dayShort = o.optString("day", ""),
+                        weatherCode = o.optInt("code", 0),
+                        maxC = o.optInt("max", 0),
+                        minC = o.optInt("min", 0),
+                        precipProb = o.optInt("prob", 0)
+                    )
+                )
+            }
+            out
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     private fun httpGet(urlString: String): String {
@@ -258,7 +390,7 @@ object WeatherRepository {
             requestMethod = "GET"
             connectTimeout = 8000
             readTimeout = 8000
-            setRequestProperty("User-Agent", "PixelClockWidget/1.2")
+            setRequestProperty("User-Agent", "PixelClockWidget/2.0")
         }
         try {
             val code = conn.responseCode
