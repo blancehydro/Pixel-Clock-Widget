@@ -16,16 +16,17 @@ Pack de **5 widgets Android natifs** au style Material You sombre, avec rendu ha
 2. **Météo 5 jours**
    - Température actuelle, min/max du jour, risque de pluie et prévisions 5 jours via **Open-Meteo** (sans clé API, ville ou position).
 3. **Batterie & Appareils**
-   - Niveau de batterie du téléphone (avec indicateur de charge) et des appareils Bluetooth connectés dans des barres pilules Material 3.
+   - Niveau de batterie du téléphone (`Téléphone · modèle` / `En charge` ou `Chargé à X%`) et des appareils Bluetooth connectés empilés pleine largeur, avec prise en charge du détail **Gauche / Droite / Boîtier** (Google Fast Pair BLE, HFP et métadonnées Android).
 4. **Horaires de prière**
    - Les 5 prières du jour (Aladhan UOIF méthode 12) avec mise en avant de la prochaine prière et compte à rebours en direct.
 5. **Compteur / Objectif interactif**
    - Boutons `−` et `+` directement utilisables sur l'écran d'accueil, nom/objectif/pas personnalisables et barre de progression.
 
-## Thème partagé du pack
+## Thème & optimisation batterie
 - Palettes **Lavande** (`#141218` / `#D0BCFF`), **Lavande +**, **Pixel Bleu**, **Sauge**, **Terracotta**, **Material You** dynamique (Android 12+) et **couleur hex personnalisée**.
-- Slider d'**opacité du fond** (`0 %` à `100 %`) appliqué uniformément sur tous les widgets du pack.
+- Slider d'**opacité du fond** (`0 %` à `100 %`) appliqué uniformément sur tous les widgets du pack, avec largeur par défaut **5 colonnes** pour un centrage natif sur les grilles Pixel.
 - Rendu Canvas haute résolution en police tabulaire dérivée d'Outfit SemiBold (contourne le blocage `@font/` des `RemoteViews` sur Android 14–16).
+- **Optimisé pour la batterie** : arrêt complet du rafraîchissement écran éteint, passage automatique en mode éco `HH:mm` lorsque l'Économiseur de batterie Android est actif, cache de rendu et mises à jour différentielles.
 
 ## Installation
 

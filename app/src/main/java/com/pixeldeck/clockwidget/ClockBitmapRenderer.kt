@@ -10,6 +10,8 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.os.PowerManager
 import android.text.TextPaint
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
@@ -43,6 +45,13 @@ object ClockBitmapRenderer {
     private var cachedClockTypeface: Typeface? = null
     private var cachedDateTypeface: Typeface? = null
 
+    // Reuse formatters, calendar and drawable states to eliminate per-second GC churn
+    private val formatterCache = HashMap<String, SimpleDateFormat>()
+    private val drawableStateCache = HashMap<Int, Drawable.ConstantState>()
+    private val reusableCal = Calendar.getInstance()
+    private val reusableBounds = Rect()
+    private val reusableBounds2 = Rect()
+
     private fun clockTypeface(context: Context): Typeface {
         return cachedClockTypeface ?: (ResourcesCompat.getFont(context, R.font.outfit_clock)
             ?: Typeface.DEFAULT_BOLD).also { cachedClockTypeface = it }
@@ -51,6 +60,28 @@ object ClockBitmapRenderer {
     private fun dateTypeface(context: Context): Typeface {
         return cachedDateTypeface ?: (ResourcesCompat.getFont(context, R.font.outfit_medium)
             ?: Typeface.DEFAULT).also { cachedDateTypeface = it }
+    }
+
+    @Synchronized
+    private fun formatDate(pattern: String, date: Date, locale: Locale = Locale.getDefault()): String {
+        val key = "${locale.toLanguageTag()}|$pattern"
+        val fmt = formatterCache.getOrPut(key) { SimpleDateFormat(pattern, locale) }
+        return fmt.format(date)
+    }
+
+    private fun getCachedDrawable(context: Context, resId: Int): Drawable? {
+        val state = drawableStateCache[resId]
+        if (state != null) {
+            return state.newDrawable(context.resources).mutate()
+        }
+        val d = ContextCompat.getDrawable(context, resId) ?: return null
+        d.constantState?.let { drawableStateCache[resId] = it }
+        return d.mutate()
+    }
+
+    fun isPowerSaveActive(context: Context): Boolean {
+        val pm = context.getSystemService(PowerManager::class.java)
+        return pm?.isPowerSaveMode == true
     }
 
     fun collectGlance(context: Context, config: ClockWidgetConfig, now: Date = Date()): GlanceSnapshot {
@@ -68,10 +99,18 @@ object ClockBitmapRenderer {
         widthDp: Int,
         heightDp: Int,
         now: Date = Date(),
-        snapshot: GlanceSnapshot = collectGlance(context, config, now)
+        snapshot: GlanceSnapshot = collectGlance(context, config, now),
+        respectPowerSave: Boolean = true
     ): RenderedClock {
+        // Automatically switch to minute-only mode while Android Battery Saver is active
+        val ecoMode = respectPowerSave && isPowerSaveActive(context)
+        val effectiveSeconds = if (ecoMode) SecondsStyle.HIDDEN else config.secondsStyle
+        val effectivePulse = if (ecoMode) false else config.pulseColons
+
         val density = context.resources.displayMetrics.density
-        val scale = density.coerceIn(2.0f, 3.0f)
+        // Calibrated 2.0x Retina density -> ~2.25x lighter Binder IPC & memory per tick while staying razor-sharp
+        val maxScale = if (effectiveSeconds != SecondsStyle.HIDDEN || effectivePulse) 2.0f else 2.4f
+        val scale = density.coerceIn(1.75f, maxScale)
 
         val safeW = widthDp.coerceIn(130, 460)
         val safeH = heightDp.coerceIn(48, 320)
@@ -79,7 +118,7 @@ object ClockBitmapRenderer {
         var bmpW = (safeW * scale).roundToInt()
         var bmpH = (safeH * scale).roundToInt()
 
-        val maxPixels = 380_000
+        val maxPixels = if (effectiveSeconds != SecondsStyle.HIDDEN || effectivePulse) 220_000 else 300_000
         if (bmpW * bmpH > maxPixels) {
             val shrink = kotlin.math.sqrt(maxPixels.toDouble() / (bmpW * bmpH).toDouble())
             bmpW = max(120, (bmpW * shrink).roundToInt())
@@ -125,10 +164,12 @@ object ClockBitmapRenderer {
             }
         }
 
-        val cal = Calendar.getInstance().apply { time = now }
-        val second = cal.get(Calendar.SECOND)
+        val second = synchronized(reusableCal) {
+            reusableCal.time = now
+            reusableCal.get(Calendar.SECOND)
+        }
 
-        val colonAlpha = if (config.pulseColons) {
+        val colonAlpha = if (effectivePulse) {
             if (second % 2 == 0) 218 else 84
         } else {
             184
@@ -155,7 +196,7 @@ object ClockBitmapRenderer {
             snapshot.nextPrayer
         ).size
 
-        val chips = mutableListOf<GlanceChip>()
+        val chips = ArrayList<GlanceChip>(5)
         if (config.showDate) {
             val locale = Locale.getDefault()
             val datePattern = if (extraCount >= 2 || config.layoutMode == ClockLayoutMode.STACKED) {
@@ -163,7 +204,7 @@ object ClockBitmapRenderer {
             } else {
                 "EEEE d MMMM"
             }
-            val rawDate = SimpleDateFormat(datePattern, locale).format(now)
+            val rawDate = formatDate(datePattern, now, locale)
             val capDate = rawDate.replaceFirstChar {
                 if (it.isLowerCase()) it.titlecase(locale) else it.toString()
             }
@@ -214,11 +255,10 @@ object ClockBitmapRenderer {
         val gapH = if (hasGlanceRow) availH * gapRatio else 0f
 
         val hourPattern = if (config.use24Hour) "HH" else "hh"
-        val hh = SimpleDateFormat(hourPattern, Locale.getDefault()).format(now)
-        val mm = SimpleDateFormat("mm", Locale.getDefault()).format(now)
-        val ss = SimpleDateFormat("ss", Locale.getDefault()).format(now)
+        val hh = formatDate(hourPattern, now)
+        val mm = formatDate("mm", now)
+        val ss = formatDate("ss", now)
 
-        // Pre-measure Glance row height so clock + glance are dead-centered vertically as a single block
         val glanceMetrics = if (hasGlanceRow) {
             measureGlanceRow(
                 context = context,
@@ -247,7 +287,7 @@ object ClockBitmapRenderer {
                 hh = hh,
                 mm = mm,
                 ss = ss,
-                secondsStyle = config.secondsStyle,
+                secondsStyle = effectiveSeconds,
                 digitPaint = digitPaint,
                 compactSecPaint = compactSecPaint,
                 glanceMetrics = glanceMetrics,
@@ -267,7 +307,7 @@ object ClockBitmapRenderer {
                 hh = hh,
                 mm = mm,
                 ss = ss,
-                secondsStyle = config.secondsStyle,
+                secondsStyle = effectiveSeconds,
                 digitPaint = digitPaint,
                 colonPaint = colonPaint,
                 compactSecPaint = compactSecPaint,
@@ -303,9 +343,8 @@ object ClockBitmapRenderer {
     ) {
         val testSize = 100f
         digitPaint.textSize = testSize
-        val bounds100 = Rect()
-        digitPaint.getTextBounds("8", 0, 1, bounds100)
-        val refH100 = max(1f, bounds100.height().toFloat())
+        digitPaint.getTextBounds("8", 0, 1, reusableBounds)
+        val refH100 = max(1f, reusableBounds.height().toFloat())
 
         val compactRatio = 0.50f
         val compactGapRatio = 0.10f
@@ -330,13 +369,12 @@ object ClockBitmapRenderer {
         colonPaint.textSize = finalSize
         val tracking = -0.02f * finalSize
 
-        val digitBounds = Rect()
-        digitPaint.getTextBounds("8", 0, 1, digitBounds)
-        val glyphH = digitBounds.height().toFloat()
+        digitPaint.getTextBounds("8", 0, 1, reusableBounds2)
+        val glyphH = reusableBounds2.height().toFloat()
 
         val totalBlockH = if (glanceMetrics != null) glyphH + gapH + glanceH else glyphH
         val blockTop = (bmpH - totalBlockH) / 2f
-        val baseline = blockTop - digitBounds.top
+        val baseline = blockTop - reusableBounds2.top
 
         when (secondsStyle) {
             SecondsStyle.NORMAL, SecondsStyle.HIDDEN -> {
@@ -344,10 +382,9 @@ object ClockBitmapRenderer {
                 val totalW = measureTrackedWidth(str, digitPaint, tracking)
                 var x = (bmpW - totalW) / 2f
                 for (i in str.indices) {
-                    val ch = str[i].toString()
                     val p = if (str[i] == ':') colonPaint else digitPaint
-                    canvas.drawText(ch, x, baseline, p)
-                    x += digitPaint.measureText(ch) + tracking
+                    canvas.drawText(str, i, i + 1, x, baseline, p)
+                    x += digitPaint.measureText(str, i, i + 1) + tracking
                 }
             }
             SecondsStyle.COMPACT -> {
@@ -363,16 +400,14 @@ object ClockBitmapRenderer {
 
                 var x = (bmpW - totalW) / 2f
                 for (i in mainStr.indices) {
-                    val ch = mainStr[i].toString()
                     val p = if (mainStr[i] == ':') colonPaint else digitPaint
-                    canvas.drawText(ch, x, baseline, p)
-                    x += digitPaint.measureText(ch) + tracking
+                    canvas.drawText(mainStr, i, i + 1, x, baseline, p)
+                    x += digitPaint.measureText(mainStr, i, i + 1) + tracking
                 }
                 x += gapPx
                 for (i in ss.indices) {
-                    val ch = ss[i].toString()
-                    canvas.drawText(ch, x, baseline, compactSecPaint)
-                    x += compactSecPaint.measureText(ch) + secTracking
+                    canvas.drawText(ss, i, i + 1, x, baseline, compactSecPaint)
+                    x += compactSecPaint.measureText(ss, i, i + 1) + secTracking
                 }
             }
         }
@@ -412,9 +447,8 @@ object ClockBitmapRenderer {
     ) {
         val testSize = 100f
         digitPaint.textSize = testSize
-        val b100 = Rect()
-        digitPaint.getTextBounds("8", 0, 1, b100)
-        val singleH100 = max(1f, b100.height().toFloat())
+        digitPaint.getTextBounds("8", 0, 1, reusableBounds)
+        val singleH100 = max(1f, reusableBounds.height().toFloat())
         val lineGapRatio = 0.14f
         val totalH100 = singleH100 * (2f + lineGapRatio)
 
@@ -435,9 +469,8 @@ object ClockBitmapRenderer {
 
         digitPaint.textSize = finalSize
         val tracking = -0.02f * finalSize
-        val digitBounds = Rect()
-        digitPaint.getTextBounds("8", 0, 1, digitBounds)
-        val lineH = digitBounds.height().toFloat()
+        digitPaint.getTextBounds("8", 0, 1, reusableBounds2)
+        val lineH = reusableBounds2.height().toFloat()
         val lineGap = lineH * lineGapRatio
         val clockTotalH = lineH * 2f + lineGap
 
@@ -447,23 +480,19 @@ object ClockBitmapRenderer {
         val hhW = measureTrackedWidth(hh, digitPaint, tracking)
         val mmW = measureTrackedWidth(mm, digitPaint, tracking)
 
-        // Line 1: Hours (centered)
-        val line1Baseline = blockTop - digitBounds.top
+        val line1Baseline = blockTop - reusableBounds2.top
         var x1 = (bmpW - hhW) / 2f
         for (i in hh.indices) {
-            val ch = hh[i].toString()
-            canvas.drawText(ch, x1, line1Baseline, digitPaint)
-            x1 += digitPaint.measureText(ch) + tracking
+            canvas.drawText(hh, i, i + 1, x1, line1Baseline, digitPaint)
+            x1 += digitPaint.measureText(hh, i, i + 1) + tracking
         }
 
-        // Line 2: Minutes (centered with hours; optional compact seconds neatly tucked on the right)
         val line2Top = blockTop + lineH + lineGap
-        val line2Baseline = line2Top - digitBounds.top
+        val line2Baseline = line2Top - reusableBounds2.top
         var x2 = (bmpW - mmW) / 2f
         for (i in mm.indices) {
-            val ch = mm[i].toString()
-            canvas.drawText(ch, x2, line2Baseline, digitPaint)
-            x2 += digitPaint.measureText(ch) + tracking
+            canvas.drawText(mm, i, i + 1, x2, line2Baseline, digitPaint)
+            x2 += digitPaint.measureText(mm, i, i + 1) + tracking
         }
 
         if (secondsStyle != SecondsStyle.HIDDEN) {
@@ -472,9 +501,8 @@ object ClockBitmapRenderer {
             val secTracking = -0.02f * secSize
             var xs = x2 + finalSize * secGapRatio
             for (i in ss.indices) {
-                val ch = ss[i].toString()
-                canvas.drawText(ch, xs, line2Baseline, compactSecPaint)
-                xs += compactSecPaint.measureText(ch) + secTracking
+                canvas.drawText(ss, i, i + 1, xs, line2Baseline, compactSecPaint)
+                xs += compactSecPaint.measureText(ss, i, i + 1) + secTracking
             }
         }
 
@@ -501,7 +529,6 @@ object ClockBitmapRenderer {
         val iconGap: Float,
         val sepGap: Float,
         val sepW: Float,
-        val chipWidths: List<Float>,
         val totalWidth: Float,
         val rowHeight: Float
     )
@@ -529,7 +556,6 @@ object ClockBitmapRenderer {
         var iconGap = 0f
         var sepGap = 0f
         var sepW = 0f
-        var chipWidths = emptyList<Float>()
         var totalW = 0f
 
         fun compute() {
@@ -538,11 +564,12 @@ object ClockBitmapRenderer {
             iconGap = textSize * 0.25f
             sepGap = textSize * 0.42f
             sepW = gp.measureText("·")
-            chipWidths = chips.map { c ->
+            var sum = 0f
+            for (c in chips) {
                 val tw = gp.measureText(c.text)
-                if (c.iconRes != null) iconSize + iconGap + tw else tw
+                sum += if (c.iconRes != null) iconSize + iconGap + tw else tw
             }
-            totalW = chipWidths.sum() + max(0, chips.size - 1) * (sepGap * 2f + sepW)
+            totalW = sum + max(0, chips.size - 1) * (sepGap * 2f + sepW)
         }
 
         compute()
@@ -574,7 +601,6 @@ object ClockBitmapRenderer {
             iconGap = iconGap,
             sepGap = sepGap,
             sepW = sepW,
-            chipWidths = chipWidths,
             totalWidth = totalW,
             rowHeight = rowH
         )
@@ -602,7 +628,7 @@ object ClockBitmapRenderer {
             }
             val chip = metrics.chips[i]
             if (chip.iconRes != null) {
-                val drawable = ContextCompat.getDrawable(context, chip.iconRes)?.mutate()
+                val drawable = getCachedDrawable(context, chip.iconRes)
                 if (drawable != null) {
                     val left = x.roundToInt()
                     val top = (centerY - metrics.iconSize / 2f).roundToInt()

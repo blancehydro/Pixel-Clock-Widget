@@ -38,7 +38,25 @@ class BatteryWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        @Volatile
+        private var lastRenderedSignature: String? = null
+
+        fun updateIfChanged(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, BatteryWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            val phone = PhoneBatteryHelper.getPhoneBattery(context)
+            val bt = BluetoothBatteryHelper.getConnectedDeviceBattery(context)
+            val sig = "${phone.percent}:${phone.isCharging}:${bt?.name}:${bt?.batteryPercent}:${bt?.details?.summaryLine()}"
+            if (sig == lastRenderedSignature) return
+            lastRenderedSignature = sig
+            for (id in ids) {
+                updateWidget(context, manager, id)
+            }
+        }
+
         fun updateAllWidgets(context: Context) {
+            lastRenderedSignature = null
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, BatteryWidgetProvider::class.java))
             for (id in ids) {

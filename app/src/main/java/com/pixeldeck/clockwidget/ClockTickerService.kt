@@ -28,6 +28,7 @@ class ClockTickerService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var receiverRegistered = false
+    private var lastWakeRefreshMs = 0L
 
     private val tickRunnable = Runnable {
         if (!hasPlacedClockWidgets()) {
@@ -97,12 +98,31 @@ class ClockTickerService : Service() {
                     if (isScreenInteractive()) {
                         PixelClockWidgetProvider.updateAllWidgets(applicationContext, now)
                         PrayerTimesWidgetProvider.updateAllWidgets(applicationContext, now)
-                        BatteryWidgetProvider.updateAllWidgets(applicationContext)
+                        BatteryWidgetProvider.updateIfChanged(applicationContext)
+                        scheduleNextTick()
+                    }
+                }
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
+                    if (hasPlacedClockWidgets() && isScreenInteractive()) {
+                        PixelClockWidgetProvider.updateAllWidgets(applicationContext)
                         scheduleNextTick()
                     }
                 }
                 Intent.ACTION_SCREEN_ON,
-                Intent.ACTION_USER_PRESENT,
+                Intent.ACTION_USER_PRESENT -> {
+                    if (!hasPlacedClockWidgets()) {
+                        stopSelf()
+                        return
+                    }
+                    val nowMs = System.currentTimeMillis()
+                    if (nowMs - lastWakeRefreshMs < 600L) return
+                    lastWakeRefreshMs = nowMs
+                    val now = Date(nowMs)
+                    PixelClockWidgetProvider.updateAllWidgets(applicationContext, now)
+                    PrayerTimesWidgetProvider.updateAllWidgets(applicationContext, now)
+                    BatteryWidgetProvider.updateIfChanged(applicationContext)
+                    scheduleNextTick()
+                }
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,
                 Intent.ACTION_LOCALE_CHANGED -> {
@@ -113,7 +133,7 @@ class ClockTickerService : Service() {
                     val now = Date()
                     PixelClockWidgetProvider.updateAllWidgets(applicationContext, now)
                     PrayerTimesWidgetProvider.updateAllWidgets(applicationContext, now)
-                    BatteryWidgetProvider.updateAllWidgets(applicationContext)
+                    BatteryWidgetProvider.updateIfChanged(applicationContext)
                     scheduleNextTick()
                 }
             }
@@ -212,6 +232,7 @@ class ClockTickerService : Service() {
             addAction(Intent.ACTION_LOCALE_CHANGED)
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
@@ -241,6 +262,7 @@ class ClockTickerService : Service() {
     }
 
     private fun anyWidgetNeedsPerSecondTick(): Boolean {
+        if (ClockBitmapRenderer.isPowerSaveActive(applicationContext)) return false
         for (id in getPlacedClockWidgetIds()) {
             if (WidgetPrefs.loadForWidget(applicationContext, id).needsPerSecondTick) {
                 return true

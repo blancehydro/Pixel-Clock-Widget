@@ -10,6 +10,6 @@
     android:previewLayout="@layout/widget_preview_prayer"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
-    android:targetCellWidth="4"
+    android:targetCellWidth="5"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

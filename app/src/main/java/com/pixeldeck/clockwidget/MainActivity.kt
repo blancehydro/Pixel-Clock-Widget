@@ -890,7 +890,8 @@ class MainActivity : AppCompatActivity() {
                         bluetooth = btForPreview,
                         nextAlarm = alarmForPreview,
                         nextPrayer = prayerForPreview
-                    )
+                    ),
+                    respectPowerSave = false
                 ).bitmap
             }
         }
