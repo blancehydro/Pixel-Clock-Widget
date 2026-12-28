@@ -1018,14 +1018,29 @@
                     android:textColor="@color/md_on_surface_variant"
                     android:textSize="13sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_grant_bt"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:fontFamily="@font/outfit_medium"
-                    android:text="@string/bt_grant_btn" />
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_grant_bt"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:fontFamily="@font/outfit_medium"
+                        android:text="@string/bt_grant_btn" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_scan_bt"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/outfit_medium"
+                        android:text="@string/bt_scan_btn" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 

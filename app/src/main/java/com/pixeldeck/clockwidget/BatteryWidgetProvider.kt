@@ -57,7 +57,7 @@ class BatteryWidgetProvider : AppWidgetProvider() {
             val bt = BluetoothBatteryHelper.getConnectedDeviceBattery(context)
 
             val options = optionsOverride ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
-            val (wDp, hDp) = WeatherForecastWidgetProvider.resolveSizeDp(context, options, 320, 96)
+            val (wDp, hDp) = WeatherForecastWidgetProvider.resolveSizeDp(context, options, 320, 156)
 
             val bmp = PackWidgetRenderer.renderBattery(context, config, phone, bt, wDp, hDp)
             val views = RemoteViews(context.packageName, R.layout.widget_pack_image)

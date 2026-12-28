@@ -81,8 +81,11 @@
     <string name="weather_loc_unavailable">Position indisponible, saisis ta ville</string>
     <string name="bt_perm_denied">Autorisation Bluetooth refusée</string>
     <string name="bt_grant_btn">Autoriser Bluetooth</string>
-    <string name="bt_granted_status">Accès Bluetooth actif — les appareils connectés s\'affichent automatiquement</string>
-    <string name="bt_needed_status">Autorise Bluetooth pour afficher la batterie de tes écouteurs / casque</string>
+    <string name="bt_scan_btn">Détecter G / D / Boîtier</string>
+    <string name="bt_scanning">Recherche Fast Pair (ouvre le boîtier)…</string>
+    <string name="bt_scan_not_found">Aucune trame G/D/Boîtier reçue (batterie globale affichée)</string>
+    <string name="bt_granted_status">Accès Bluetooth actif — ouvre le boîtier pour détecter G / D / Boîtier si compatibles Fast Pair</string>
+    <string name="bt_needed_status">Autorise Bluetooth pour afficher la batterie de tes écouteurs (et détecter G / D / Boîtier)</string>
 
     <!-- Counter -->
     <string name="counter_title_hint">Nom du compteur (ex. Eau, Séances, Jours…)</string>

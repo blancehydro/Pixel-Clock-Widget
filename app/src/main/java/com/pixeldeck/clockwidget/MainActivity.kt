@@ -76,11 +76,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val btPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val connectOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            grants[Manifest.permission.BLUETOOTH_CONNECT] == true || BluetoothBatteryHelper.hasConnectPermission(this)
+        } else true
+        if (connectOk) {
             config = config.copy(showBluetooth = true)
             updateBatteryPermissionUi()
+            BluetoothBatteryHelper.triggerFastPairBatteryScan(this) { renderPreview() }
             renderPreview()
         } else {
             switchBluetooth.isChecked = false
@@ -136,6 +140,7 @@ class MainActivity : AppCompatActivity() {
     // Battery controls
     private lateinit var textBtPermStatus: TextView
     private lateinit var btnGrantBt: MaterialButton
+    private lateinit var btnScanBt: MaterialButton
 
     // Counter controls
     private lateinit var inputCounterTitle: TextInputEditText
@@ -292,6 +297,7 @@ class MainActivity : AppCompatActivity() {
 
         textBtPermStatus = findViewById(R.id.text_bt_perm_status)
         btnGrantBt = findViewById(R.id.btn_grant_bt)
+        btnScanBt = findViewById(R.id.btn_scan_bt)
 
         inputCounterTitle = findViewById(R.id.input_counter_title)
         inputCounterTarget = findViewById(R.id.input_counter_target)
@@ -395,7 +401,7 @@ class MainActivity : AppCompatActivity() {
         val dp = when (activeTab) {
             TAB_CLOCK -> if (config.layoutMode == ClockLayoutMode.STACKED) 224 else 156
             TAB_WEATHER -> 206
-            TAB_BATTERY -> 140
+            TAB_BATTERY -> 196
             TAB_PRAYER -> 178
             TAB_COUNTER -> 182
             else -> 156
@@ -517,19 +523,47 @@ class MainActivity : AppCompatActivity() {
         }
 
         switchBluetooth.setOnCheckedChangeListener { _, checked ->
-            if (checked && !BluetoothBatteryHelper.hasPermission(this) &&
+            if (checked && (!BluetoothBatteryHelper.hasConnectPermission(this) || !BluetoothBatteryHelper.hasScanPermission(this)) &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             ) {
-                btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                btPermissionLauncher.launch(
+                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+                )
             } else {
                 config = config.copy(showBluetooth = checked)
+                if (checked) BluetoothBatteryHelper.triggerFastPairBatteryScan(this) { renderPreview() }
                 renderPreview()
             }
         }
 
         btnGrantBt.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                btPermissionLauncher.launch(
+                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+                )
+            }
+        }
+
+        btnScanBt.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (!BluetoothBatteryHelper.hasConnectPermission(this) || !BluetoothBatteryHelper.hasScanPermission(this))
+            ) {
+                btPermissionLauncher.launch(
+                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+                )
+                return@setOnClickListener
+            }
+            btnScanBt.isEnabled = false
+            textBtPermStatus.setText(R.string.bt_scanning)
+            BluetoothBatteryHelper.triggerFastPairBatteryScan(this, 6500L) { detail ->
+                btnScanBt.isEnabled = true
+                updateBatteryPermissionUi()
+                renderPreview()
+                if (detail != null && detail.hasAnyComponent()) {
+                    Toast.makeText(this, detail.summaryLine(), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, R.string.bt_scan_not_found, Toast.LENGTH_LONG).show()
+                }
             }
         }
 
@@ -793,13 +827,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateBatteryPermissionUi() {
-        val granted = BluetoothBatteryHelper.hasPermission(this)
+        val granted = BluetoothBatteryHelper.hasConnectPermission(this) && BluetoothBatteryHelper.hasScanPermission(this)
         if (granted) {
             textBtPermStatus.setText(R.string.bt_granted_status)
             btnGrantBt.visibility = View.GONE
+            btnScanBt.visibility = View.VISIBLE
         } else {
             textBtPermStatus.setText(R.string.bt_needed_status)
             btnGrantBt.visibility = View.VISIBLE
+            btnScanBt.visibility = View.GONE
         }
     }
 
@@ -814,8 +850,12 @@ class MainActivity : AppCompatActivity() {
             TAB_BATTERY -> {
                 val phone = PhoneBatteryHelper.getPhoneBattery(this)
                 val bt = BluetoothBatteryHelper.getConnectedDeviceBattery(this)
-                    ?: BluetoothBatteryInfo("Casque", 85)
-                PackWidgetRenderer.renderBattery(this, config, phone, bt, 320, 108)
+                    ?: BluetoothBatteryInfo(
+                        name = "Écouteurs Bluetooth",
+                        batteryPercent = 95,
+                        details = EarbudDetailBattery(leftPercent = 95, rightPercent = 90, casePercent = 80)
+                    )
+                PackWidgetRenderer.renderBattery(this, config, phone, bt, 320, 164)
             }
             TAB_PRAYER -> {
                 val sched = PrayerRepository.getCachedSchedule(this)

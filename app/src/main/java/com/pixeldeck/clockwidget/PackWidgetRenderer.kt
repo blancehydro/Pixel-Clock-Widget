@@ -268,7 +268,7 @@ object PackWidgetRenderer {
     }
 
     // =========================================================================
-    // 2. BATTERY & BLUETOOTH DEVICES WIDGET
+    // 2. BATTERY & BLUETOOTH DEVICES WIDGET (FULL-WIDTH STACKED ROWS + G/D/CASE)
     // =========================================================================
     fun renderBattery(
         context: Context,
@@ -285,89 +285,102 @@ object PackWidgetRenderer {
         val shadow = config.bgOpacity < 25
         val onSurface = Color.parseColor("#E6E0E9")
 
-        val padX = w * 0.06f
-        val padY = h * 0.12f
+        val padX = w * (if (config.bgOpacity <= 0) 0.03f else 0.055f)
+        val padY = h * (if (config.bgOpacity <= 0) 0.05f else 0.09f)
         val innerW = w - 2f * padX
         val innerH = h - 2f * padY
 
-        fun drawBatteryTile(
+        fun drawDeviceRow(
             rect: RectF,
             iconRes: Int,
-            label: String,
+            title: String,
+            subtitle: String,
             percent: Int,
             charging: Boolean,
-            highlightBg: Boolean
+            highlightTile: Boolean
         ) {
-            val tw = rect.width()
-            val th = rect.height()
-            if (highlightBg && config.bgOpacity > 0) {
+            val rw = rect.width()
+            val rh = rect.height()
+            if (highlightTile && config.bgOpacity > 0) {
                 val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = withAlpha(resolved.digitColor, 22)
+                    color = withAlpha(resolved.digitColor, 20)
                 }
-                val r = min(tw, th) * 0.22f
+                val r = min(rw, rh) * 0.22f
                 canvas.drawRoundRect(rect, r, r, tilePaint)
             }
 
-            val tPadX = tw * 0.09f
-            val tPadY = th * 0.14f
-            val contentW = tw - 2f * tPadX
-            val contentH = th - 2f * tPadY
+            val rPadX = if (highlightTile && config.bgOpacity > 0) rw * 0.045f else rw * 0.02f
+            val rPadY = rh * 0.11f
+            val contentW = rw - 2f * rPadX
+            val contentH = rh - 2f * rPadY
 
-            // Header row: icon + label + big percentage
-            val headerCenterY = rect.top + tPadY + contentH * 0.34f
-            val iconSz = min(contentH * 0.44f, contentW * 0.16f)
-            drawTintedIcon(
-                context, canvas, iconRes,
-                rect.left + tPadX + iconSz * 0.5f, headerCenterY, iconSz,
-                resolved.digitColor, shadow
-            )
+            // Reserve space for the bottom pill bar (~16% of content height)
+            val barH = max(5f * scale * 0.55f, min(contentH * 0.14f, 10f * scale * 0.55f))
+            val textAreaH = contentH - barH - contentH * 0.12f
+            val textCenterY = rect.top + rPadY + textAreaH * 0.50f
 
-            val pctPaint = makeTextPaint(
-                tfClock(context),
-                min(contentH * 0.56f, contentW * 0.24f),
-                resolved.digitColor,
-                Paint.Align.RIGHT,
-                shadow
-            )
+            // Big percentage on the right
+            val pctSize = min(textAreaH * 0.62f, contentW * 0.14f).coerceAtLeast(14f * scale * 0.5f)
+            val pctPaint = makeTextPaint(tfClock(context), pctSize, resolved.digitColor, Paint.Align.RIGHT, shadow)
             val pctStr = "$percent%"
             val pctW = pctPaint.measureText(pctStr)
             val pctBounds = Rect()
             pctPaint.getTextBounds(pctStr, 0, pctStr.length, pctBounds)
-            val pctBase = headerCenterY - (pctBounds.top + pctBounds.bottom) / 2f
-            canvas.drawText(pctStr, rect.right - tPadX, pctBase, pctPaint)
+            canvas.drawText(pctStr, rect.right - rPadX, textCenterY - (pctBounds.top + pctBounds.bottom) / 2f, pctPaint)
 
+            var rightEdgeForText = rect.right - rPadX - pctW - contentW * 0.03f
             if (charging) {
-                val boltSz = pctPaint.textSize * 0.72f
+                val boltSz = pctSize * 0.68f
                 drawTintedIcon(
                     context, canvas, R.drawable.ic_pack_bolt,
-                    rect.right - tPadX - pctW - boltSz * 0.55f, headerCenterY, boltSz,
+                    rightEdgeForText - boltSz * 0.35f, textCenterY, boltSz,
                     resolved.digitColor, shadow
                 )
+                rightEdgeForText -= boltSz * 0.85f
             }
 
-            val labelPaint = makeTextPaint(
-                tfMed(context),
-                min(contentH * 0.30f, contentW * 0.12f),
-                onSurface,
-                Paint.Align.LEFT,
-                shadow
-            )
-            val labelX = rect.left + tPadX + iconSz + contentW * 0.04f
-            val reservedRight = pctW + (if (charging) pctPaint.textSize * 0.9f else 0f) + contentW * 0.05f
-            val availLabelW = max(16f, (rect.right - tPadX - reservedRight) - labelX)
-            val clippedLabel = TextUtils.ellipsize(label, labelPaint, availLabelW, TextUtils.TruncateAt.END).toString()
-            val lblBounds = Rect()
-            labelPaint.getTextBounds("Ag", 0, 2, lblBounds)
-            canvas.drawText(clippedLabel, labelX, headerCenterY - (lblBounds.top + lblBounds.bottom) / 2f, labelPaint)
+            // Icon on the left
+            val iconSz = min(textAreaH * 0.58f, contentW * 0.095f)
+            val iconCx = rect.left + rPadX + iconSz * 0.5f
+            drawTintedIcon(context, canvas, iconRes, iconCx, textCenterY, iconSz, resolved.digitColor, shadow)
 
-            // Material 3 Pill Progress Bar at bottom
-            val barH = max(6f * scale * 0.55f, contentH * 0.18f)
-            val barTop = rect.bottom - tPadY - barH
-            val barRect = RectF(rect.left + tPadX, barTop, rect.right - tPadX, barTop + barH)
+            // Two-line text block (Title on line 1, Status / G·D·Boîtier on line 2)
+            val textX = rect.left + rPadX + iconSz + contentW * 0.032f
+            val availTextW = max(24f, rightEdgeForText - textX)
+
+            val titleSize = min(textAreaH * 0.38f, contentW * 0.068f).coerceAtLeast(11f * scale * 0.5f)
+            val subSize = min(textAreaH * 0.31f, contentW * 0.056f).coerceAtLeast(10f * scale * 0.5f)
+
+            val titlePaint = makeTextPaint(tfSemi(context), titleSize, onSurface, Paint.Align.LEFT, shadow)
+            val subPaint = makeTextPaint(tfMed(context), subSize, resolved.dateColor, Paint.Align.LEFT, shadow)
+
+            // Auto-shrink subtitle slightly if long G/D/Boîtier readout needs extra room
+            val rawSubW = subPaint.measureText(subtitle)
+            if (rawSubW > availTextW && rawSubW > 0f) {
+                val ratio = (availTextW / rawSubW).coerceAtLeast(0.76f)
+                subPaint.textSize = subSize * ratio
+            }
+
+            val clippedTitle = TextUtils.ellipsize(title, titlePaint, availTextW, TextUtils.TruncateAt.END).toString()
+            val clippedSub = TextUtils.ellipsize(subtitle, subPaint, availTextW, TextUtils.TruncateAt.END).toString()
+
+            val tb = Rect()
+            titlePaint.getTextBounds("Ag", 0, 2, tb)
+            val sb = Rect()
+            subPaint.getTextBounds("Ag", 0, 2, sb)
+            val line1Y = rect.top + rPadY + textAreaH * 0.28f - (tb.top + tb.bottom) / 2f
+            val line2Y = rect.top + rPadY + textAreaH * 0.74f - (sb.top + sb.bottom) / 2f
+
+            canvas.drawText(clippedTitle, textX, line1Y, titlePaint)
+            canvas.drawText(clippedSub, textX, line2Y, subPaint)
+
+            // Material 3 Pill Progress Bar across full row width
+            val barTop = rect.bottom - rPadY - barH
+            val barRect = RectF(rect.left + rPadX, barTop, rect.right - rPadX, barTop + barH)
             val barR = barH / 2f
 
             val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = withAlpha(resolved.dateColor, 45)
+                color = withAlpha(resolved.dateColor, 48)
             }
             canvas.drawRoundRect(barRect, barR, barR, trackPaint)
 
@@ -378,48 +391,52 @@ object PackWidgetRenderer {
             canvas.drawRoundRect(fillRect, barR, barR, fillPaint)
         }
 
+        val modelName = android.os.Build.MODEL?.trim().orEmpty()
+        val phoneTitle = if (modelName.isNotEmpty() && !modelName.equals("unknown", ignoreCase = true)) {
+            "Téléphone · $modelName"
+        } else {
+            "Téléphone"
+        }
+        val phoneSubtitle = if (phone.isCharging) {
+            "En charge · ${phone.percent}%"
+        } else {
+            "Chargé à ${phone.percent}%"
+        }
+
         if (bluetooth == null) {
-            val phoneLabel = if (phone.isCharging) "Téléphone · En charge" else "Téléphone"
-            drawBatteryTile(
+            drawDeviceRow(
                 rect = RectF(padX, padY, padX + innerW, padY + innerH),
                 iconRes = R.drawable.ic_pack_smartphone,
-                label = phoneLabel,
+                title = phoneTitle,
+                subtitle = phoneSubtitle,
                 percent = phone.percent,
                 charging = phone.isCharging,
-                highlightBg = false
+                highlightTile = false
             )
         } else {
-            val gap = min(innerW, innerH) * 0.07f
-            val stackVertically = heightDp >= 120 && widthDp < 260
-            if (stackVertically) {
-                val halfH = (innerH - gap) / 2f
-                drawBatteryTile(
-                    RectF(padX, padY, padX + innerW, padY + halfH),
-                    R.drawable.ic_pack_smartphone,
-                    if (phone.isCharging) "En charge" else "Téléphone",
-                    phone.percent, phone.isCharging, highlightBg = true
-                )
-                drawBatteryTile(
-                    RectF(padX, padY + halfH + gap, padX + innerW, padY + innerH),
-                    R.drawable.ic_glance_headphones,
-                    bluetooth.name,
-                    bluetooth.batteryPercent, charging = false, highlightBg = true
-                )
-            } else {
-                val halfW = (innerW - gap) / 2f
-                drawBatteryTile(
-                    RectF(padX, padY, padX + halfW, padY + innerH),
-                    R.drawable.ic_pack_smartphone,
-                    if (phone.isCharging) "En charge" else "Téléphone",
-                    phone.percent, phone.isCharging, highlightBg = true
-                )
-                drawBatteryTile(
-                    RectF(padX + halfW + gap, padY, padX + innerW, padY + innerH),
-                    R.drawable.ic_glance_headphones,
-                    bluetooth.name,
-                    bluetooth.batteryPercent, charging = false, highlightBg = true
-                )
-            }
+            val gap = innerH * 0.08f
+            val rowH = (innerH - gap) / 2f
+            val btDetail = bluetooth.details?.takeIf { it.hasAnyComponent() }
+            val btSubtitle = btDetail?.summaryLine() ?: "Chargé à ${bluetooth.batteryPercent}%"
+
+            drawDeviceRow(
+                rect = RectF(padX, padY, padX + innerW, padY + rowH),
+                iconRes = R.drawable.ic_pack_smartphone,
+                title = phoneTitle,
+                subtitle = phoneSubtitle,
+                percent = phone.percent,
+                charging = phone.isCharging,
+                highlightTile = true
+            )
+            drawDeviceRow(
+                rect = RectF(padX, padY + rowH + gap, padX + innerW, padY + innerH),
+                iconRes = R.drawable.ic_glance_headphones,
+                title = bluetooth.name,
+                subtitle = btSubtitle,
+                percent = bluetooth.batteryPercent,
+                charging = false,
+                highlightTile = true
+            )
         }
 
         return bitmap

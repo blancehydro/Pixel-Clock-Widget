@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.appwidget.AppWidgetManager
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -54,11 +55,24 @@ class ClockTickerService : Service() {
                         BatteryWidgetProvider.updateAllWidgets(applicationContext)
                     }
                 }
-                BluetoothDevice.ACTION_ACL_CONNECTED,
-                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                    BluetoothBatteryHelper.triggerFastPairBatteryScan(applicationContext)
                     if (isScreenInteractive()) {
                         PixelClockWidgetProvider.updateAllWidgets(applicationContext)
                         BatteryWidgetProvider.updateAllWidgets(applicationContext)
+                    }
+                }
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                    BluetoothBatteryHelper.onDeviceDisconnected(intent)
+                    if (isScreenInteractive()) {
+                        PixelClockWidgetProvider.updateAllWidgets(applicationContext)
+                        BatteryWidgetProvider.updateAllWidgets(applicationContext)
+                    }
+                }
+                BluetoothHeadset.ACTION_VENDOR_SPECIFIC_HEADSET_EVENT -> {
+                    if (BluetoothBatteryHelper.onVendorHeadsetEvent(intent) && isScreenInteractive()) {
+                        BatteryWidgetProvider.updateAllWidgets(applicationContext)
+                        PixelClockWidgetProvider.updateAllWidgets(applicationContext)
                     }
                 }
                 Intent.ACTION_BATTERY_CHANGED,
@@ -202,6 +216,7 @@ class ClockTickerService : Service() {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothBatteryHelper.ACTION_BATTERY_LEVEL_CHANGED)
+            addAction(BluetoothHeadset.ACTION_VENDOR_SPECIFIC_HEADSET_EVENT)
         }
         ContextCompat.registerReceiver(
             this,
